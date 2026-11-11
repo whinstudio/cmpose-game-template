@@ -63,6 +63,40 @@ namespace Kturker.UnityBase.Tests.PlayMode
             Assert.That(Time.timeScale, Is.Zero);
         });
 
+        // Like the button's edge (KitButton): the finger that slides off lets it spring back, and coming back with the same
+        // finger presses it again; another pointer passing over it does not
+        [UnityTest]
+        public IEnumerator PressFeedbackFollowsTheFingerOffAndBack() => UniTask.ToCoroutine(async () =>
+        {
+            var button = KitFactory.Button(canvas.transform, "Play", KitButtonVariant.Primary);
+            button.Bind(theme);
+            var press = button.GetComponent<PressFeedback>();
+            var timings = Timings;
+            var finger = new PointerEventData(EventSystem.current) { pointerPress = button.gameObject };
+
+            press.OnPointerDown(finger);
+            await Realtime(timings.Press + Slack);
+            Assert.That(button.transform.localScale.x, Is.EqualTo(timings.PressScale).Within(0.001f));
+
+            press.OnPointerExit(finger);
+            await Realtime(timings.Release + Slack);
+            Assert.That(button.transform.localScale, Is.EqualTo(Vector3.one), "slid off: back to 1 while the finger is still down");
+            Assert.That(press.Busy, Is.False);
+
+            press.OnPointerEnter(new PointerEventData(EventSystem.current));
+            await Realtime(timings.Press + Slack);
+            Assert.That(button.transform.localScale, Is.EqualTo(Vector3.one), "another pointer passing over does not press it");
+
+            press.OnPointerEnter(finger);
+            await Realtime(timings.Press + Slack);
+            Assert.That(button.transform.localScale.x, Is.EqualTo(timings.PressScale).Within(0.001f), "back on with the same finger");
+
+            press.OnPointerUp(finger);
+            await Realtime(timings.Release + Slack);
+            Assert.That(button.transform.localScale, Is.EqualTo(Vector3.one));
+            Assert.That(press.Busy, Is.False);
+        });
+
         [UnityTest]
         public IEnumerator SheetOpensWhilePaused() => UniTask.ToCoroutine(async () =>
         {

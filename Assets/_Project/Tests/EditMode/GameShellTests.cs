@@ -33,6 +33,33 @@ namespace Kturker.UnityBase.Tests.EditMode
             Assert.That(rig.Hud.Counter, Is.EqualTo(3));
         }
 
+        // A game sets the stored best once at the start of a run; the HUD's "Best" follows the score once it passes it
+        [Test]
+        public void Best_follows_the_score_once_it_passes_it()
+        {
+            var rig = new ShellRig();
+            rig.Shell.Begin(ShellMode.Endless);
+            rig.Shell.SetScore(30);
+            Assert.That(rig.Hud.Best, Is.Null, "no best line until the game sets one");
+
+            rig.Shell.SetBest(40);
+            rig.Shell.SetScore(40);
+            Assert.That(rig.Hud.Best, Is.EqualTo(40), "equal to the best is not past it");
+            rig.Shell.SetScore(41);
+            Assert.That(rig.Hud.Best, Is.EqualTo(41));
+            rig.Shell.SetScore(55);
+            Assert.That(rig.Hud.Best, Is.EqualTo(55));
+            rig.Shell.SetScore(20);
+            Assert.That(rig.Hud.Best, Is.EqualTo(55), "a lower score (a penalty) leaves the best where it got to");
+
+            rig.Shell.Begin(ShellMode.Endless);
+            rig.Shell.SetScore(60);
+            Assert.That(rig.Hud.Best, Is.Null, "a new run hides the best line until the game sets it again");
+            rig.Shell.SetBest(55);
+            rig.Shell.SetScore(70);
+            Assert.That(rig.Hud.Best, Is.EqualTo(70));
+        }
+
         [Test]
         public void Begin_starts_from_zero_and_toasts_reach_the_hud()
         {
@@ -190,6 +217,53 @@ namespace Kturker.UnityBase.Tests.EditMode
             real.Shell.ShowGameOver(42, 42, true).Forget();
             Assert.That(real.GameOver.Settled, Is.False, "a player sees the score count up");
             Assert.That(real.GameOver.Celebrated, Is.True);
+        }
+
+        private static string[] RunEndMarkers(ShellRig rig) =>
+            rig.Log.Lines.FindAll(line => line.StartsWith("MARKER CMPOSE_RUN_END")).ToArray();
+
+        // Compass reads this line to keep its store shots off the end cards; every generated game logs it, game code or not
+        [Test]
+        public void Each_end_card_logs_one_run_end_marker_as_it_opens()
+        {
+            var rig = new ShellRig();
+            rig.Shell.Begin(ShellMode.Levels);
+
+            var over = rig.Shell.ShowGameOver(10, 20, false);
+            Assert.That(RunEndMarkers(rig), Is.EqualTo(new[] { "MARKER CMPOSE_RUN_END result=game-over" }),
+                "logged as the card opens, before any choice");
+            rig.GameOver.Choose(EndChoice.Retry);
+            Assert.That(Result(over), Is.EqualTo(EndChoice.Retry));
+
+            rig.Shell.Begin(ShellMode.Levels);
+            rig.Shell.ShowLevelComplete(1, 3, 10).Forget();
+            rig.Shell.Begin(ShellMode.Levels);
+            rig.Shell.ShowLevelFailed(2).Forget();
+
+            Assert.That(RunEndMarkers(rig), Is.EqualTo(new[]
+            {
+                "MARKER CMPOSE_RUN_END result=game-over",
+                "MARKER CMPOSE_RUN_END result=level-complete",
+                "MARKER CMPOSE_RUN_END result=level-failed"
+            }), "one line per card; a choice logs nothing more");
+        }
+
+        [Test]
+        public void Automation_runs_log_the_run_end_marker_too()
+        {
+            var rig = new ShellRig(automated: () => true);
+            rig.Shell.Begin(ShellMode.Levels);
+
+            rig.Shell.ShowLevelComplete(1, 2, 60).Forget();
+            rig.Shell.ShowLevelFailed(2).Forget();
+            rig.Shell.ShowGameOver(42, 42, true).Forget();
+
+            Assert.That(RunEndMarkers(rig), Is.EqualTo(new[]
+            {
+                "MARKER CMPOSE_RUN_END result=level-complete",
+                "MARKER CMPOSE_RUN_END result=level-failed",
+                "MARKER CMPOSE_RUN_END result=game-over"
+            }), "a settled card still ends the run; opening a card over another logs the new one");
         }
 
         [Test]

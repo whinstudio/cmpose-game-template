@@ -18,7 +18,7 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
         // Counts the HUD's score up (or down) to score
         void SetScore(int score);
 
-        // The HUD's "Best: n" line (endless)
+        // The HUD's "Best: n" line (endless): set the stored best once a run; SetScore moves it once the score passes it
         void SetBest(int best);
 
         // An optional second counter (coins, lives); hidden until the first call

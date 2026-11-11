@@ -117,7 +117,7 @@ namespace Kturker.UnityBase.Tests.EditMode
                 AssertInside(card, item, SettingsFrameLimit + Gap, item.name);
                 items++;
             }
-            Assert.That(items, Is.EqualTo(3), "the column's parts: title, body, footer");
+            Assert.That(items, Is.EqualTo(4), "the column's parts: title, the gap under its band, body, footer");
         }
 
         [Test]

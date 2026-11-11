@@ -443,11 +443,13 @@ namespace Kturker.UnityBase.Core.Presentation
         private TMP_Text TitleUnder(Transform parent)
         {
             if (parent == null || !parent.IsChildOf(transform)) return null;
-            foreach (Transform child in parent)
+            // Runs on every band placement: by index (a foreach over a Transform allocates its enumerator), and the name
+            // (a new string on every read) only on a themed text
+            for (var i = 0; i < parent.childCount; i++)
             {
-                if (child.name != "Title" || child.GetComponent<ThemedText>() == null) continue;
-                var text = child.GetComponent<TMP_Text>();
-                if (text != null && text.enabled && Drawn(child)) return text;
+                var child = parent.GetChild(i);
+                if (!child.TryGetComponent<ThemedText>(out _) || child.name != "Title") continue;
+                if (child.TryGetComponent<TMP_Text>(out var text) && text.enabled && Drawn(child)) return text;
             }
             return null;
         }

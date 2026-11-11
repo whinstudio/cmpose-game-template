@@ -36,8 +36,9 @@ Open the folder with Unity Hub using editor **6000.3.25f1** (Android Build Suppo
   Language row when the game has more than one language (its list opens in the card, "Device language" first), Remove
   ads as the one main button while it can be bought, then a grid of equal buttons (Restore, Sign in, Ad choices,
   Support, Rate us, Credits: only the ones that apply), and the privacy and terms links with the version at the
-  bottom; Close is the X at the top right. Credits shows the game's `Assets/_Project/Resources/Credits.txt` (plain
-  text, as written, in a scrolling screen), then the open-source licences. In landscape the card puts its rows and
+  bottom; Close is the X at the top right. Credits shows `Assets/_Project/Resources/Credits.txt` (plain
+  text, as written, in a scrolling screen), then the open-source licences. The template ships without that file: with
+  no file, or a blank one, there is no Credits button. In landscape the card puts its rows and
   buttons side by side. Every text stays on one line in every language; the card's rules (and the tests that hold
   them) are in [MAINTAINING.md, "Mobile UI rules"](MAINTAINING.md#mobile-ui-rules). Settings are saved with
   PlayerPrefs. While room is kept for the ads banner at the top of the menu (from before the ad loads, so nothing
@@ -214,8 +215,7 @@ Before you send the game to the stores:
 1. In RevenueCat, create the project's App Store and Google Play apps, the products (ids as in `ShopProducts`:
    `remove_ads`, `starter_pack`, `no_ads_bundle` one-time; `bundle_1..3`, `coins_1..6` consumable), the `premium`
    entitlement (`remove_ads` and `no_ads_bundle` unlock it) and an offering named `shop` (`PurchasesConfig.ShopOffering`;
-   without it the current offering is used) whose package ids are the product ids. The template's Test Store key
-   belongs to a project shared with the app template: its `default` offering is the apps' paywall, `shop` the games'.
+   without it the current offering is used) whose package ids are the product ids.
 2. Put the public SDK keys in `Assets/_Project/Core/Purchases/PurchasesConfig.cs` (`ApiKeyApple`: `appl_…`,
    `ApiKeyGoogle`: `goog_…`) and the entitlement id in `PremiumEntitlement`.
 3. Build a release and check the log: `CMPOSE_PURCHASES available=true`.
@@ -372,7 +372,9 @@ one and the reward counts up; Next or Menu) or `ShowLevelFailed(level)` (Retry, 
 the level to play and the menu's Play button reads "Level n" once the level flow has begun. Progress and stars are kept
 in the save slot `levels`, so the level flow needs the save system: without it `Begin(ShellMode.Levels)` throws in the
 editor and falls back to the endless HUD on a device. With ads, a finished run or level is a natural break for an
-interstitial. Every card opens and animates while the game is paused. The shell's texts are in
+interstitial. Every card opens and animates while the game is paused, and logs one
+`CMPOSE_RUN_END result=<game-over|level-complete|level-failed>` line as it opens (in release builds too), so a tool
+driving the game can tell that a run has ended. The shell's texts are in
 `Features/Shell/GameShell/Resources/Strings`.
 
 ## Economy
@@ -538,6 +540,10 @@ Unity -batchmode -nographics -projectPath . -buildTarget Android \
 Unity -batchmode -nographics -projectPath . -buildTarget iOS \
   -executeMethod Kturker.UnityBase.Editor.Build.BuildScript.BuildIOS -cmposeOut Builds/ios -cmposeSimulator
 ```
+
+`Unity` here is the editor's binary, which is not on your `PATH` by default. `tools/unity.sh` runs the pinned editor for
+you: `tools/unity.sh android . Builds/game.apk` and `tools/unity.sh ios . Builds/ios --simulator`. Set `UNITY_EDITOR_DIR`
+if the editor is not in `/Applications/Unity/Hub/Editor/6000.3.25f1`.
 
 Android: minimum API 25, IL2CPP, ARM64; add `-cmposeAab` for a Play Store bundle. iOS: minimum 15.0; open the
 generated Xcode project in `Builds/ios`. `Assets/Plugins/iOS/PrivacyInfo.xcprivacy` is added to the app as its

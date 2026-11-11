@@ -13,7 +13,8 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
     // IShellAds has a rewarded ad; each landing star taps lightly; every other choice ends the run (RunEnded, and the
     // root's ShellRunEvents when given) and then gives IShellAds its break (an interstitial). strict (the editor)
     // throws where a device logs. During an automation run (automated: AutomationRun.Active) the cards open settled,
-    // without confetti, so a store shot shows the final result.
+    // without confetti, so a store shot shows the final result. Every end card logs CMPOSE_RUN_END result=<game-over|
+    // level-complete|level-failed> as it opens.
     public sealed class GameShell : IGameShell, IShellRunEvents, IDisposable
     {
         public const int MaxStars = 3;
@@ -35,6 +36,8 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
         private UniTaskCompletionSource<EndChoice> pending;
         private int session;
         private bool continued;
+        // The HUD's "Best: n" this run, null until the game sets it (Begin hides the line)
+        private int? best;
 
         public GameShell(IShellHudView hud, IStartHintView hint, IGameOverCard gameOver, ILevelCompleteCard levelComplete,
             ILevelFailedCard levelFailed, ILevelProgress progress, IShellAds ads, IUiFeedback feedback, ILog log, bool strict,
@@ -75,15 +78,25 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
             }
             Mode = mode;
             continued = false;
+            best = null;
             CloseOpenCard();
             if (mode == ShellMode.Levels) progress.Start();
             hud.Show(mode == ShellMode.Levels ? CurrentLevel : (int?)null);
             Begun?.Invoke();
         }
 
-        public void SetScore(int score) => hud.CountScore(score);
+        // A score past the best shown moves "Best" with it, so the line never reads lower than the score during a run
+        public void SetScore(int score)
+        {
+            hud.CountScore(score);
+            if (best.HasValue && score > best.Value) SetBest(score);
+        }
 
-        public void SetBest(int best) => hud.ShowBest(best);
+        public void SetBest(int value)
+        {
+            best = value;
+            hud.ShowBest(value);
+        }
 
         public void SetCounter(int value) => hud.ShowCounter(value);
 
@@ -103,6 +116,7 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
             var id = Open(gameOver);
             var settled = automated();
             gameOver.Show(score, best, settled);
+            MarkRunEnd("game-over");
             if (newBest)
             {
                 if (!settled) gameOver.CelebrateNewBest();
@@ -117,6 +131,7 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
             var shown = Math.Max(0, Math.Min(MaxStars, stars));
             var settled = automated();
             levelComplete.Show(level, shown, Math.Max(0, reward), settled);
+            MarkRunEnd("level-complete");
             if (shown > 0 && !settled) levelComplete.Celebrate();
             feedback.Success();
             return Choose(levelComplete, false, true, id);
@@ -126,6 +141,7 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
         {
             var id = Open(levelFailed);
             levelFailed.Show(level);
+            MarkRunEnd("level-failed");
             feedback.Failure();
             return Choose(levelFailed, true, false, id);
         }
@@ -149,6 +165,10 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
             CloseOpenCard();
             cancellation.Dispose();
         }
+
+        // One line per end card as it opens, settled or not, before any await: Compass keeps its store shots off the
+        // end cards by it. Separate from the showcase's CMPOSE_RUN crashed|finished, which stays as it is.
+        private void MarkRunEnd(string result) => log.Marker($"CMPOSE_RUN_END result={result}");
 
         // Closes the card already open (its task is cancelled) and makes this one the open card
         private int Open(IShellCard card)

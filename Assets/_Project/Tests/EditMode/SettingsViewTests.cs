@@ -221,6 +221,19 @@ namespace Kturker.UnityBase.Tests.EditMode
             Assert.That(card.Banded, Is.True, "banded on the first open");
         }
 
+        // The rows' box is a part too, not only its texts: under the band it keeps KitLayout.Gap from the Surface panel's
+        // top (BandGap under the title, the column's spacing alone, put it right on that edge)
+        [Test]
+        public void Rows_box_keeps_a_gap_under_the_band()
+        {
+            var (view, card, _) = OpenedLikeAGame(new Vector2(1080f, 1920f));
+            Assert.That(card.Banded, Is.True);
+            var panelTop = LayoutStage.World(card.Body.rectTransform).yMax;
+            var rowsTop = LayoutStage.World((RectTransform)Find(view, "Body/Rows")).yMax;
+            Assert.That(panelTop - rowsTop, Is.GreaterThanOrEqualTo(KitLayout.Gap - 0.5f),
+                $"the rows' box {panelTop - rowsTop} under the band's edge");
+        }
+
         // Turned to landscape the footer moves into the title's row, so the band goes (the footer never sits on it);
         // turned back to portrait it is there again
         [Test]

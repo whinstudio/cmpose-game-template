@@ -74,19 +74,25 @@ namespace Kturker.UnityBase.Tests.EditMode
             KitTextOutline.DestroyMaterialsForTests();
         }
 
-        // Every screen in the app's style without a skin and with the thick-frame skin, and in the tall font pair
-        // (LayoutStage.TallStyle, in bright: framed modal cards and raised pill buttons) without a skin: the app's own
-        // style has the fonts and the look of one family only (clean), and a game may pick the pair the kit's sizes leave
-        // the least room for in the chunky look (the skin brings its own font and shapes); check gets the screen's name
-        // and a theme
+        // Every screen in the app's style without a skin and with the thick-frame skin, and without a skin in the tall font
+        // pair (LayoutStage.TallStyle, in bright: framed modal cards and raised pill buttons) and in Nunito display
+        // (LayoutStage.RoundStyle, in pastel): the app's own style has the fonts and the look of one family only (clean);
+        // a game may pick the pair the kit shrinks to fit (Baloo 2) or the one it draws at full size in the most room
+        // (Nunito, 1.36 em), both in the chunky look (the skin brings its own font and shapes); check gets the screen's
+        // name and a theme
         private void ForEachScreen(Action<string, Vector2, IThemeSource> check)
         {
             var own = ThemeStyle.Load();
             var tall = LayoutStage.TallStyle(made);
-            foreach (var (variant, skinned, style) in new[] { ("", false, own), (" (skin)", true, own), (" (Baloo 2, bright)", false, tall) })
+            var round = LayoutStage.RoundStyle(made);
+            foreach (var (variant, skinned, style) in new[]
+                     {
+                         ("", false, own), (" (skin)", true, own), (" (Baloo 2, bright)", false, tall),
+                         (" (Nunito, pastel)", false, round)
+                     })
             {
                 GameSkin.ForTests(skinned ? ThickSkin() : GameSkin.Parse("{}", _ => null, _ => null));
-                if (style == tall) Assert.That(KitShape.Chunky(style), Is.True, "the tall style runs the chunky look");
+                if (style == tall || style == round) Assert.That(KitShape.Chunky(style), Is.True, "a family style runs the chunky look");
                 foreach (var (name, screen) in LayoutStage.Screens)
                     check(name + variant, screen, Theme(style));
             }
@@ -943,10 +949,18 @@ namespace Kturker.UnityBase.Tests.EditMode
                     // cmpose:sample
                     InScene(GameScene, screen, theme, canvas => Check($"{name} Game", canvas.gameObject));
                     // /cmpose:sample
+                    // The shop's Restore button carries the longest button label ("Satın alımları geri yükle")
+                    // cmpose:purchases
+                    Check($"{name} Shop", LayoutStage.Prefab(ShopPrefab, screen, theme, made));
+                    // /cmpose:purchases
                 });
             }
             Assert.That(problems, Is.Empty, string.Join("\n", problems));
         }
+
+        // cmpose:purchases
+        private const string ShopPrefab = "Assets/_Project/Features/Shell/Purchases/Resources/ShellPurchases/Shop.prefab";
+        // /cmpose:purchases
 
         // The top banner a game may reserve (SafeArea.ReservedTop): on a landscape phone the shortest real screen
         private static readonly float[] Reserved = { 0f, 150f };
@@ -1759,6 +1773,36 @@ namespace Kturker.UnityBase.Tests.EditMode
                     problems.Add($"{name}: \"999999\" overflows the score ({score.textBounds.size.x} in {room})");
                 if (score.fontSize < score.fontSizeMin - 0.01f)
                     problems.Add($"{name}: score at {score.fontSize}, under its minimum {score.fontSizeMin}");
+            }));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        // The end cards' counts have no string key either: six digits of the game over score and a five-digit reward stay
+        // inside their boxes, across and in the line box they are drawn at (a display font at full size and 1.36 em,
+        // Nunito, stands taller than a box drawn for its size at 1.3 em)
+        [Test]
+        public void End_card_counts_fit_their_boxes()
+        {
+            var problems = new List<string>();
+            ForEachScreen((name, screen, theme) => InScene(GameScene, screen, theme, canvas =>
+            {
+                foreach (var (card, count, value) in new[] { ("ShellGameOver", "Score", "999999"), ("LevelComplete", "Reward", "+99999") })
+                {
+                    var text = Require(canvas, card).GetComponentsInChildren<CountUpText>(true).Single(c => c.name == count)
+                        .GetComponent<TMP_Text>();
+                    text.text = value;
+                    LayoutStage.Layout(canvas.gameObject);
+                    var where = $"{name} {card} {count} \"{value}\"";
+                    var room = text.rectTransform.rect.width - text.margin.x - text.margin.z;
+                    if (text.isTextOverflowing || text.textBounds.size.x > room + 1f)
+                        problems.Add($"{where} overflows across ({text.textBounds.size.x} in {room})");
+                    var line = text.textInfo.lineInfo[0];
+                    var height = line.ascender - line.descender;
+                    if (height > text.rectTransform.rect.height + 1f)
+                        problems.Add($"{where} at {text.fontSize}: its line box {height} is taller than its box {text.rectTransform.rect.height}");
+                    if (text.enableAutoSizing && text.fontSize < text.fontSizeMin - 0.01f)
+                        problems.Add($"{where} at {text.fontSize}, under its minimum {text.fontSizeMin}");
+                }
             }));
             Assert.That(problems, Is.Empty, string.Join("\n", problems));
         }

@@ -42,18 +42,28 @@ namespace Kturker.UnityBase.Tests.EditMode
         // pair): a game may pick it, so the layout rules run in it too, and in the chunky look (KitShape.Chunky: framed
         // modal cards, raised pill buttons) that only a family other than clean draws; made collects it for the
         // caller's TearDown
-        public static ThemeStyle TallStyle(List<Object> made)
+        public static ThemeStyle TallStyle(List<Object> made) => PairStyle(TallDisplay, TallBody, TallFamily, made);
+
+        // The tallest pair that is not tall (ThemedText.IsTall): Nunito display at 1.36 em, so the kit does not shrink it
+        // and its texts stand at full size in boxes drawn for 1.2 to 1.36 em (pastel's default, nature's second)
+        public const string RoundDisplay = "Assets/_Project/Core/Presentation/Fonts/Nunito/Nunito-Bold SDF.asset";
+        public const string RoundFamily = "pastel";
+
+        public static ThemeStyle RoundStyle(List<Object> made) => PairStyle(RoundDisplay, TallBody, RoundFamily, made);
+
+        // The app's style with display and body in place of its fonts and family's id; made collects it
+        private static ThemeStyle PairStyle(string displayPath, string bodyPath, string family, List<Object> made)
         {
-            var display = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TallDisplay);
-            var body = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TallBody);
-            Assert.That(display, Is.Not.Null, TallDisplay);
-            Assert.That(body, Is.Not.Null, TallBody);
+            var display = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(displayPath);
+            var body = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(bodyPath);
+            Assert.That(display, Is.Not.Null, displayPath);
+            Assert.That(body, Is.Not.Null, bodyPath);
             var style = Object.Instantiate(ThemeStyle.Load());
             made.Add(style);
             var serialized = new SerializedObject(style);
             serialized.FindProperty("displayFont").objectReferenceValue = display;
             serialized.FindProperty("bodyFont").objectReferenceValue = body;
-            serialized.FindProperty("familyId").stringValue = TallFamily;
+            serialized.FindProperty("familyId").stringValue = family;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return style;
         }
