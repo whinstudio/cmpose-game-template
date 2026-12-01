@@ -4,7 +4,8 @@ using UnityEngine.UI;
 namespace Kturker.UnityBase.Core.Presentation
 {
     // Lays its shown children out in order in two columns of equal width, Spacing apart, each cell CellHeight high; with
-    // an odd count the last one spans both columns. Hidden children leave no gap. Its preferred height is the rows'
+    // an odd count the last one keeps the columns' width, centred under them (every button of the grid as wide as the
+    // others). Hidden children leave no gap. Its preferred height is the rows'
     // (rows × CellHeight, Spacing between them, padding), 0 without children, so a parent column makes room for it.
     public sealed class KitButtonGrid : LayoutGroup
     {
@@ -31,7 +32,7 @@ namespace Kturker.UnityBase.Core.Presentation
             for (var i = 0; i < count; i++)
             {
                 var child = rectChildren[i];
-                if (i == count - 1 && count % 2 == 1) SetChildAlongAxis(child, 0, padding.left, width);
+                if (i == count - 1 && count % 2 == 1) SetChildAlongAxis(child, 0, padding.left + (width - cell) / 2f, cell);
                 else SetChildAlongAxis(child, 0, padding.left + i % 2 * (cell + Spacing), cell);
             }
         }

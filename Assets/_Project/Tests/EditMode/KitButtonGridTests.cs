@@ -7,7 +7,8 @@ using Object = UnityEngine.Object;
 
 namespace Kturker.UnityBase.Tests.EditMode
 {
-    // Buttons in two equal columns, Spacing apart, an odd last one across both; hidden ones leave no gap and the grid
+    // Buttons in two equal columns, Spacing apart, an odd last one as wide as the others and centred under them; hidden
+    // ones leave no gap and the grid
     // asks for its rows' height.
     public sealed class KitButtonGridTests
     {
@@ -86,21 +87,20 @@ namespace Kturker.UnityBase.Tests.EditMode
         }
 
         [Test]
-        public void An_odd_last_button_spans_both_columns()
+        public void An_odd_last_button_keeps_the_column_width_centred()
         {
             var items = Grid(5, out var grid);
             var b = items.ConvertAll(Bounds);
 
-            Assert.That(b[4].xMin, Is.EqualTo(b[0].xMin).Within(0.01f));
-            Assert.That(b[4].xMax, Is.EqualTo(b[1].xMax).Within(0.01f));
-            Assert.That(items[4].rect.width, Is.EqualTo(GridWidth).Within(0.01f));
+            Assert.That(items[4].rect.width, Is.EqualTo(items[0].rect.width).Within(0.01f), "as wide as the others");
+            Assert.That(b[4].center.x, Is.EqualTo((b[0].xMin + b[1].xMax) / 2f).Within(0.01f), "centred under the columns");
             Assert.That(b[2].yMin - b[4].yMax, Is.EqualTo(grid.Spacing).Within(0.01f), "a row of its own");
             Assert.That(LayoutUtility.GetPreferredHeight((RectTransform)grid.transform),
                 Is.EqualTo(3f * 140f + 2f * grid.Spacing).Within(0.01f));
 
-            // A single button is a full-width row
+            // A single button is a column wide, centred
             var single = Grid(1, out _);
-            Assert.That(single[0].rect.width, Is.EqualTo(GridWidth).Within(0.01f));
+            Assert.That(single[0].rect.width, Is.EqualTo((GridWidth - grid.Spacing) / 2f).Within(0.01f));
         }
 
         [Test]
@@ -111,11 +111,11 @@ namespace Kturker.UnityBase.Tests.EditMode
             Rebuild(grid);
             var b = items.ConvertAll(Bounds);
 
-            // 0 and 2 share the first row, 3 spans the second
+            // 0 and 2 share the first row, 3 is centred in the second
             Assert.That(b[2].yMax, Is.EqualTo(b[0].yMax).Within(0.01f));
             Assert.That(b[2].xMin - b[0].xMax, Is.EqualTo(grid.Spacing).Within(0.01f));
             Assert.That(b[0].yMin - b[3].yMax, Is.EqualTo(grid.Spacing).Within(0.01f));
-            Assert.That(items[3].rect.width, Is.EqualTo(GridWidth).Within(0.01f));
+            Assert.That(items[3].rect.width, Is.EqualTo(items[0].rect.width).Within(0.01f));
             Assert.That(LayoutUtility.GetPreferredHeight((RectTransform)grid.transform),
                 Is.EqualTo(2f * 140f + grid.Spacing).Within(0.01f));
         }
@@ -144,7 +144,8 @@ namespace Kturker.UnityBase.Tests.EditMode
             var cell = (GridWidth - 80f - grid.Spacing) / 2f;
 
             Assert.That(items[0].rect.width, Is.EqualTo(cell).Within(0.01f));
-            Assert.That(items[2].rect.width, Is.EqualTo(GridWidth - 80f).Within(0.01f));
+            Assert.That(items[2].rect.width, Is.EqualTo(cell).Within(0.01f));
+            Assert.That(Bounds(items[2]).center.x - Bounds((RectTransform)grid.transform).xMin, Is.EqualTo(30f + (GridWidth - 80f) / 2f).Within(0.01f), "centred inside the padding");
             var box = Bounds((RectTransform)grid.transform);
             Assert.That(Bounds(items[0]).xMin - box.xMin, Is.EqualTo(30f).Within(0.01f));
             Assert.That(box.yMax - Bounds(items[0]).yMax, Is.EqualTo(20f).Within(0.01f));

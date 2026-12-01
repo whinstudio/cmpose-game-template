@@ -39,12 +39,14 @@ namespace Kturker.UnityBase.Features.Showcase.Common.Ads
             label.SetKey(viaAd ? ShowcaseKeys.ContinueAd : ShowcaseKeys.Continue);
             continueButton.gameObject.SetActive(true);
             hint.gameObject.SetActive(false);
+            FitCard();
         }
 
         public void Hide()
         {
             continueButton.gameObject.SetActive(false);
             hint.gameObject.SetActive(false);
+            FitCard();
         }
 
         public void ShowHint(string key)
@@ -52,6 +54,14 @@ namespace Kturker.UnityBase.Features.Showcase.Common.Ads
             continueButton.gameObject.SetActive(false);
             hint.SetKey(key);
             hint.gameObject.SetActive(true);
+            FitCard();
+        }
+
+        // The game-over card makes room for this row only while it shows something
+        private void FitCard()
+        {
+            var view = GetComponentInParent<GameOverView>(true);
+            if (view != null) view.FitActions();
         }
 
         private void OnContinue() => ContinueClicked?.Invoke();

@@ -169,6 +169,8 @@ namespace Kturker.UnityBase.Tests.EditMode
             Assert.That(root.Resolve<ISaveStore>(), Is.InstanceOf<FileSaveStore>().And.SameAs(root.Resolve<ISaveStore>()));
             Assert.That(root.Resolve<ILevelProgress>(), Is.InstanceOf<LevelProgress>());
             Assert.That(root.Resolve<IEconomyStore>(), Is.InstanceOf<SavedEconomyStore>());
+            // Tests save into a folder of their own (SaveFolderSetUp), never the machine's shared save folder
+            Assert.That(SaveInstaller.Folder, Does.Not.StartWith(Application.persistentDataPath), "the test run's save folder");
             // /cmpose:saveSystem
             // cmpose:multiLang
             Assert.That(root.Resolve<LanguageSelector>(), Is.SameAs(root.Resolve<LanguageSelector>()));

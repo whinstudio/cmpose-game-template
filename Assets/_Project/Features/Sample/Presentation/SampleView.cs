@@ -8,9 +8,16 @@ using UnityEngine.UI;
 namespace Kturker.UnityBase.Features.Sample.Presentation
 {
     // Prefab under Resources (SceneBuilder builds it); SampleInstaller spawns it into the Game scene's ModuleSlot
+    // Its parts stand in Body, a column BodyHeight units tall at full size, the content of a vertical scroll that starts
+    // HudClearance below the panel's top: under the game shell's HUD ("Level n", the score and "Best" on their plate end
+    // 450 units below the safe area's top), so the HUD never sits over the sample's cards and buttons. Where the room
+    // under the HUD is shorter than Body (a landscape screen, a tablet) Body scrolls instead of shrinking, so its
+    // controls keep KitLayout.MinTouch (LayoutRuleTests.Sample_panel_clears_the_hud, Touch_targets_reach_48dp).
     public sealed class SampleView : MonoBehaviour, ISampleView
     {
         public const string ResourcePath = "Sample/SampleView";
+        public const float HudClearance = 466f;
+        public const float BodyHeight = 1450f;
 
         [SerializeField] private string label = "Sample";
         [SerializeField] private LocalizedText text;

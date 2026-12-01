@@ -8,7 +8,9 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
 {
     // What the end cards share (SceneBuilder builds them as centred KitSheet modals): the big button (Retry or Next),
     // Menu and, where the card offers it, Continue. The scene's controls under the card that would show through its dim
-    // (the pause button) hide while it is open and come back when it closes.
+    // (the pause button) hide while it is open and come back when it closes. A card with Continue holds the rows above
+    // it to its top and the ones below to its bottom (SceneBuilder), so without Continue it is continueRow shorter
+    // (KitFitScale.SetShortening) and leaves no empty band where Continue would be.
     public abstract class ShellCardView : MonoBehaviour, IShellCard
     {
         [SerializeField] private GameObject panel;
@@ -17,6 +19,9 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
         [SerializeField] private Button continueButton;
         [SerializeField] private LocalizedText continueLabel;
         [SerializeField] private GameObject[] covers;
+        // The card's fit (its panel) and the room Continue's row takes
+        [SerializeField] private KitFitScale card;
+        [SerializeField] private float continueRow;
 
         public event Action<EndChoice> Chosen;
 
@@ -33,6 +38,7 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
             if (continueButton == null) return;
             continueButton.onClick.AddListener(OnContinue);
             continueButton.gameObject.SetActive(false);
+            FitContinue(false);
         }
 
         protected virtual void OnDestroy()
@@ -46,7 +52,15 @@ namespace Kturker.UnityBase.Features.Shell.GameShell
         {
             if (continueButton == null) return;
             continueButton.gameObject.SetActive(shown);
+            FitContinue(shown);
             if (shown) continueLabel.SetKey(free ? ShellKeys.Continue : ShellKeys.ContinueAd);
+        }
+
+        // The card as tall as its rows with or without Continue's
+        private void FitContinue(bool shown)
+        {
+            if (card == null || continueRow <= 0f) return;
+            card.SetShortening(shown ? 0f : continueRow);
         }
 
         public void Hide()

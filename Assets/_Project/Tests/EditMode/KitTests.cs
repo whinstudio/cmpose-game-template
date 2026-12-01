@@ -904,6 +904,46 @@ namespace Kturker.UnityBase.Tests.EditMode
             Assert.That(count.transform.localScale, Is.EqualTo(Vector3.one), "the pop settles");
         }
 
+        // An autosized count (an end card's score, the HUD's) keeps one size while it counts: the size autosizing gives its
+        // target, found once as the count starts, not fitted again for every value (seven digits shrank step by step from the
+        // first one's size); its own sizes come back when it arrives
+        [Test]
+        public void An_autosized_count_keeps_its_target_size_while_it_counts()
+        {
+            var count = KitFactory.CountUp(canvas.transform, "Score", TextRole.Display, 120f);
+            var text = count.GetComponent<TMP_Text>();
+            ((RectTransform)count.transform).sizeDelta = new Vector2(300f, 160f);
+            text.enableAutoSizing = true;
+            text.fontSizeMax = 120f;
+            text.fontSizeMin = 30f;
+            text.text = "1234567";
+            text.ForceMeshUpdate();
+            var target = text.fontSize;
+            text.text = "1";
+            text.ForceMeshUpdate();
+            Assert.That(text.fontSize, Is.GreaterThan(target + 10f), "one digit stands larger than seven in the box");
+
+            count.SetValue(0);
+            count.CountTo(1234567, 1f);
+            var sizes = new List<float>();
+            text.ForceMeshUpdate();
+            sizes.Add(text.fontSize);
+            for (var i = 0; i < 9; i++)
+            {
+                count.Advance(0.1f);
+                text.ForceMeshUpdate();
+                sizes.Add(text.fontSize);
+            }
+            Assert.That(count.Counting, Is.True);
+            Assert.That(sizes, Has.All.EqualTo(target).Within(0.01f), "one size while it counts: " + string.Join(", ", sizes));
+
+            count.Advance(0.2f);
+            Assert.That(count.Value, Is.EqualTo(1234567));
+            Assert.That((text.fontSizeMin, text.fontSizeMax), Is.EqualTo((30f, 120f)), "its own sizes back");
+            text.ForceMeshUpdate();
+            Assert.That(text.fontSize, Is.EqualTo(target).Within(0.01f), "the target at the size it counted in");
+        }
+
         [Test]
         public void CountUp_counts_down_and_set_value_is_immediate()
         {

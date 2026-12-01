@@ -6,6 +6,7 @@
         "Kturker.UnityBase.Core.Audio",
         "Kturker.UnityBase.Core.Localization",
         "Kturker.UnityBase.Core.Presentation",
+        "Kturker.UnityBase.Core.Save",
         "Kturker.UnityBase.Features.Sample.Presentation",
         "Kturker.UnityBase.Features.Shell.GameShell",
         "Kturker.UnityBase.Features.Showcase.Common",

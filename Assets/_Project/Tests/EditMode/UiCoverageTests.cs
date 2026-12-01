@@ -314,13 +314,13 @@ namespace Kturker.UnityBase.Tests.EditMode
         {
             var sample = stage.Add(Load("Assets/_Project/Features/Sample/Resources/Sample/SampleView.prefab"));
             // cmpose:network
-            stage.Add(Load("Assets/_Project/Features/Sample/Network/Resources/SampleNetwork/GitHubUserCard.prefab"), sample.transform.Find("Extras"));
+            stage.Add(Load("Assets/_Project/Features/Sample/Network/Resources/SampleNetwork/GitHubUserCard.prefab"), sample.transform.Find("Scroll/Body/Extras"));
             // /cmpose:network
             // cmpose:leaderboards
-            stage.Add(Load("Assets/_Project/Features/Sample/Leaderboards/Resources/SampleLeaderboards/Scores.prefab"), sample.transform.Find("Scores"));
+            stage.Add(Load("Assets/_Project/Features/Sample/Leaderboards/Resources/SampleLeaderboards/Scores.prefab"), sample.transform.Find("Scroll/Body/Scores"));
             // /cmpose:leaderboards
             // cmpose:ads
-            stage.Add(Load("Assets/_Project/Features/Sample/Ads/Resources/SampleAds/Bonus.prefab"), sample.transform.Find("Actions"));
+            stage.Add(Load("Assets/_Project/Features/Sample/Ads/Resources/SampleAds/Bonus.prefab"), sample.transform.Find("Scroll/Body/Actions"));
             // /cmpose:ads
             return sample;
         }

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Kturker.UnityBase.Core.Presentation;
 using NUnit.Framework;
@@ -8,12 +9,15 @@ using UnityEngine.TestTools;
 
 namespace Kturker.UnityBase.Tests.PlayMode
 {
-    // The kit's motion at Time.timeScale = 0 (the pause panel): everything runs on unscaled time
+    // The kit's motion at Time.timeScale = 0 (the pause panel): everything runs on unscaled time. The tests run in every
+    // game, dressed or not: they start from their own style and an empty skin, never the project's (a game's skin font,
+    // colours or button sprites would change what they measure), and give the project's skin back afterwards
     public sealed class KitMotionTests
     {
         // Frames in a batchmode editor can be long; a tween ends on the first frame past its duration
         private const float Slack = 0.15f;
 
+        private readonly List<Object> made = new List<Object>();
         private GameObject canvas;
         private Palette palette;
         private IThemeSource theme;
@@ -21,9 +25,10 @@ namespace Kturker.UnityBase.Tests.PlayMode
         [SetUp]
         public void Pause()
         {
+            GameSkin.ForTests(GameSkin.Parse("{}", _ => null, _ => null));
             canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             palette = ScriptableObject.CreateInstance<Palette>();
-            theme = new FixedThemeSource(palette, ThemeStyle.Load());
+            theme = new FixedThemeSource(palette, Style("{}"));
             Time.timeScale = 0f;
         }
 
@@ -31,8 +36,48 @@ namespace Kturker.UnityBase.Tests.PlayMode
         public void Resume()
         {
             Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
+            GameSkin.ForTests(null);
             Object.Destroy(canvas);
             Object.Destroy(palette);
+            foreach (var o in made)
+                if (o != null) Object.Destroy(o);
+            made.Clear();
+        }
+
+        // A style of the kit's defaults (clean, Snappy, no fonts: the texts keep theirs) with json's fields over them
+        private ThemeStyle Style(string json)
+        {
+            var style = ScriptableObject.CreateInstance<ThemeStyle>();
+            JsonUtility.FromJsonOverwrite(json, style);
+            made.Add(style);
+            return style;
+        }
+
+        // A version 1 skin that dresses the kit (GameSkin.DressesKit): every button, card, sheet and dialog sprite, each
+        // pressed sprite its own
+        private GameSkin DressingSkin()
+        {
+            const string json = @"{""version"":1,""ui"":{""pack"":""test"",""sliceScale"":2,
+ ""buttons"":{""primary"":{""normal"":""primary"",""pressed"":""primary_pressed"",""text"":""#FFFFFF""},
+   ""secondary"":{""normal"":""secondary"",""pressed"":""secondary_pressed"",""text"":""#222222""},
+   ""play"":{""normal"":""play"",""pressed"":""play_pressed"",""text"":""#331100""},
+   ""icon"":{""normal"":""icon"",""pressed"":""icon_pressed"",""text"":""#FFEEDD""}},
+ ""card"":""card"",""sheet"":""sheet"",""dialog"":""dialog""}}";
+            var skin = GameSkin.Parse(json, path =>
+            {
+                var texture = new Texture2D(48, 48) { name = path };
+                made.Add(texture);
+                // A pressed sprite sits lower on its face than the normal one (a shorter lip): the label moves on a press
+                var lip = path.EndsWith("_pressed") ? 4f : 12f;
+                var sprite = Sprite.Create(texture, new Rect(0f, 0f, 48f, 48f), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                    new Vector4(12f, 12f + lip, 12f, 12f));
+                sprite.name = path;
+                made.Add(sprite);
+                return sprite;
+            }, _ => null);
+            Assert.That(skin != null && skin.DressesKit, Is.True, "the test skin dresses the kit");
+            return skin;
         }
 
         private MotionTimings Timings => UiMotion.Timings(theme.Style.Motion);
@@ -154,31 +199,78 @@ namespace Kturker.UnityBase.Tests.PlayMode
             Assert.That(picker.Indicator.rectTransform.anchorMin.x, Is.EqualTo(2f / 3f).Within(0.001f));
         });
 
-        // A chunky button pressed down (Pause's Menu, at timeScale 0) comes back at once when its object is disabled or it
-        // stops being interactable while the finger is still down
+        // Disabling the component alone (enabled = false, its object still active) while it moves leaves no coroutine
+        // behind: pressed again at once, it shrinks at the profile's speed, not twice as fast with two coroutines stepping
+        // its tween. Frames are 1/60 s (captureDeltaTime) so the count is exact
+        [UnityTest]
+        public IEnumerator PressFeedback_disabled_mid_press_runs_one_tween_when_pressed_again() => UniTask.ToCoroutine(async () =>
+        {
+            var calm = new FixedThemeSource(palette, Style("{\"motion\":0}"));
+            var button = KitFactory.Button(canvas.transform, "Resume", KitButtonVariant.Primary);
+            button.Bind(calm);
+            var press = button.GetComponent<PressFeedback>();
+            var timings = UiMotion.Timings(MotionProfile.Calm);
+            Time.captureDeltaTime = 1f / 60f;
+            press.OnPointerDown(new PointerEventData(EventSystem.current));
+            await UniTask.Yield();
+            await UniTask.Yield();
+            Assert.That(button.transform.localScale.x, Is.LessThan(1f), "moving");
+
+            press.enabled = false;
+            Assert.That(button.transform.localScale, Is.EqualTo(Vector3.one), "disabled: back up at once");
+            press.enabled = true;
+            press.OnPointerDown(new PointerEventData(EventSystem.current));
+            // Three quarters of the press: one coroutine is still on its way down, two would have arrived at half of it
+            var elapsed = 0f;
+            while (elapsed < timings.Press * 0.75f)
+            {
+                await UniTask.Yield();
+                elapsed += Time.unscaledDeltaTime;
+            }
+            Assert.That(button.transform.localScale.x, Is.GreaterThan(timings.PressScale + 1e-4f),
+                $"still shrinking after {elapsed:0.000} s of a {timings.Press} s press");
+            await Realtime(timings.Press + Slack);
+            Assert.That(button.transform.localScale.x, Is.EqualTo(timings.PressScale).Within(0.001f), "pressed down");
+        });
+
+        // A pressed button (Pause's Menu, at timeScale 0) comes back at once when its object is disabled or it stops being
+        // interactable while the finger is still down: a chunky button's body off its edge, and a skin's pressed sprite
+        // (the label back on the normal sprite's face)
         [UnityTest]
         public IEnumerator Pressed_button_comes_back_when_disabled_or_made_uninteractable() => UniTask.ToCoroutine(async () =>
         {
-            var style = ScriptableObject.CreateInstance<ThemeStyle>();
-            JsonUtility.FromJsonOverwrite("{\"familyId\":\"bright\",\"cornerRadius\":28,\"shadowStrength\":0.4}", style);
-            Assert.That(KitShape.Chunky(style), Is.True, "a chunky style (no skin dressing the kit)");
-            var chunky = new FixedThemeSource(palette, style);
-            var button = KitFactory.Button(canvas.transform, "Menu", KitButtonVariant.Danger);
-            button.Bind(chunky);
+            var chunky = Style("{\"familyId\":\"bright\",\"cornerRadius\":28,\"shadowStrength\":0.4}");
+            Assert.That(KitShape.Chunky(chunky), Is.True, "a chunky style (no skin dressing the kit)");
+            await PressedComesBack("chunky", new FixedThemeSource(palette, chunky), false);
+
+            GameSkin.ForTests(DressingSkin());
+            await PressedComesBack("skinned", new FixedThemeSource(palette, Style("{}")), true);
+        });
+
+        private async UniTask PressedComesBack(string kind, IThemeSource source, bool skinned)
+        {
+            var button = KitFactory.Button(canvas.transform, $"Menu {kind}", KitButtonVariant.Danger);
+            button.Bind(source);
             await UniTask.Yield();
             var body = button.Body.rectTransform;
             var label = button.Label.rectTransform;
-            var before = (body.offsetMin, body.offsetMax, label.anchoredPosition);
+            var before = (body.offsetMin, body.offsetMax, label.anchoredPosition, button.Body.sprite);
             void AssertBack(string what)
             {
-                Assert.That(button.Pressed, Is.False, $"{what}: up");
-                Assert.That(Vector2.Distance(body.offsetMin, before.Item1), Is.LessThan(1e-4f), $"{what}: body min");
-                Assert.That(Vector2.Distance(body.offsetMax, before.Item2), Is.LessThan(1e-4f), $"{what}: body max");
-                Assert.That(Vector2.Distance(label.anchoredPosition, before.Item3), Is.LessThan(1e-4f), $"{what}: label");
+                Assert.That(button.Pressed, Is.False, $"{kind}, {what}: up");
+                Assert.That(Vector2.Distance(body.offsetMin, before.Item1), Is.LessThan(1e-4f), $"{kind}, {what}: body min");
+                Assert.That(Vector2.Distance(body.offsetMax, before.Item2), Is.LessThan(1e-4f), $"{kind}, {what}: body max");
+                Assert.That(Vector2.Distance(label.anchoredPosition, before.Item3), Is.LessThan(1e-4f), $"{kind}, {what}: label");
+                Assert.That(button.Body.sprite, Is.SameAs(before.Item4), $"{kind}, {what}: body sprite");
             }
 
             button.OnPointerDown(new PointerEventData(EventSystem.current));
-            Assert.That(button.Pressed, Is.True, "down");
+            Assert.That(button.Pressed, Is.True, $"{kind}: down");
+            if (skinned)
+            {
+                Assert.That(button.Body.sprite, Is.Not.SameAs(before.Item4), "skinned: the pressed sprite shows");
+                Assert.That(label.anchoredPosition, Is.Not.EqualTo(before.Item3), "skinned: the label sits on the pressed face");
+            }
             button.gameObject.SetActive(false);
             AssertBack("disabled");
             button.gameObject.SetActive(true);
@@ -186,15 +278,14 @@ namespace Kturker.UnityBase.Tests.PlayMode
             AssertBack("enabled again");
 
             button.OnPointerDown(new PointerEventData(EventSystem.current));
-            Assert.That(button.Pressed, Is.True, "down again");
+            Assert.That(button.Pressed, Is.True, $"{kind}: down again");
             button.Button.interactable = false;
             await UniTask.Yield();
             await UniTask.Yield();
             AssertBack("made uninteractable");
             button.OnPointerUp(new PointerEventData(EventSystem.current));
             AssertBack("the finger's up after");
-            Object.Destroy(style);
-        });
+        }
 
         [UnityTest]
         public IEnumerator Decor_drifts_while_paused() => UniTask.ToCoroutine(async () =>

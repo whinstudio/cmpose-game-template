@@ -46,7 +46,7 @@ namespace Kturker.UnityBase.Core.Presentation
         private float pressDepth;
         // Whether the skin's pressed sprite shows
         private bool skinPressed;
-        // Watching for the button turning uninteractable while pressed (Watch); null while up
+        // Watching for the button turning uninteractable while drawn pressed (Watch); null while up
         private Coroutine watch;
 
         // The disc behind an icon: the glyph's colour, faint
@@ -174,31 +174,31 @@ namespace Kturker.UnityBase.Core.Presentation
         private void Down()
         {
             if (body == null || !Button.IsInteractable()) return;
-            if (skin == null)
+            if (skin == null) Press(edgeDepth);
+            else
             {
-                Press(edgeDepth);
-                Watch();
-                return;
+                skinPressed = true;
+                body.sprite = skin.Pressed;
+                Offset(FaceOffset(skin.Pressed));
             }
-            skinPressed = true;
-            body.sprite = skin.Pressed;
-            Offset(FaceOffset(skin.Pressed));
+            Watch();
         }
 
         // Made uninteractable while the finger is down: up at once, not on the finger's up. Checked once a frame only while
-        // the edge is pressed down, so the buttons that are up cost nothing per frame (edit mode runs no frames)
+        // it is drawn pressed (the edge down, or a skin's pressed sprite), so the buttons that are up cost nothing per frame
+        // (edit mode runs no frames)
         private void Watch()
         {
-            if (watch != null || pressDepth <= 0f || !Application.isPlaying || !isActiveAndEnabled) return;
+            if (watch != null || !Pressed || !Application.isPlaying || !isActiveAndEnabled) return;
             watch = StartCoroutine(WatchInteractable());
         }
 
         private IEnumerator WatchInteractable()
         {
-            while (pressDepth > 0f)
+            while (Pressed)
             {
                 yield return null;
-                if (pressDepth > 0f && !Button.IsInteractable()) Release();
+                if (Pressed && !Button.IsInteractable()) Release();
             }
             watch = null;
         }

@@ -76,10 +76,13 @@ namespace Kturker.UnityBase.Core.Presentation
             transform.localScale = new Vector3(value, value, 1f);
         }
 
+        // Disabling the component alone (enabled = false) does not stop its coroutines: stopped here, so a press after it is
+        // enabled again runs one tween, not two at twice the speed
         private void OnDisable()
         {
             pressed = false;
             scale.Snap(1f);
+            if (moving != null) StopCoroutine(moving);
             moving = null;
             transform.localScale = Vector3.one;
         }

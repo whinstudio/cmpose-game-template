@@ -13,10 +13,14 @@ using Kturker.UnityBase.Core.Purchases;
 // /cmpose:purchases
 using Kturker.UnityBase.Features.Economy;
 // cmpose:sample
+using Kturker.UnityBase.Features.Sample.Presentation;
 using Kturker.UnityBase.Features.Shell.GameShell;
 // /cmpose:sample
 // cmpose:showcase
 using Kturker.UnityBase.Features.Showcase.Common;
+// cmpose:ads
+using Kturker.UnityBase.Features.Showcase.Common.Ads;
+// /cmpose:ads
 // cmpose:purchases
 using Kturker.UnityBase.Features.Showcase.Common.Purchases;
 // /cmpose:purchases
@@ -134,6 +138,13 @@ namespace Kturker.UnityBase.Tests.EditMode
             {
                 EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        private static GameObject LoadPrefab(string path)
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            Assert.That(prefab, Is.Not.Null, path);
+            return prefab;
         }
 
         private static Transform Require(Transform root, string path)
@@ -383,7 +394,7 @@ namespace Kturker.UnityBase.Tests.EditMode
 
         // Two columns of equal cells; with Credits hidden the odd last one (Rate) spans both
         [Test]
-        public void Settings_grid_buttons_are_equal_and_an_odd_last_one_spans()
+        public void Settings_grid_buttons_are_equal_and_an_odd_last_one_is_centred()
         {
             var problems = new List<string>();
             ForEachBusyCard((where, root, card) =>
@@ -407,9 +418,9 @@ namespace Kturker.UnityBase.Tests.EditMode
                 Require(grid, "Credits").gameObject.SetActive(false);
                 LayoutStage.Layout(root.gameObject);
                 var rate = Cell("Rate");
-                if (Mathf.Abs(rate.xMin - left.xMin) > Slack || Mathf.Abs(rate.xMax - right.xMax) > Slack)
-                    problems.Add($"{where}: the odd last button {rate} does not span both columns ({left.xMin} to {right.xMax})");
-                if (Mathf.Abs(rate.height - size.y) > Slack) problems.Add($"{where}: the odd last button {rate.height} high, the others {size.y}");
+                if (Mathf.Abs(rate.center.x - (left.xMin + right.xMax) / 2f) > Slack)
+                    problems.Add($"{where}: the odd last button {rate} not centred under the columns ({left.xMin} to {right.xMax})");
+                if (Vector2.Distance(rate.size, size) > Slack) problems.Add($"{where}: the odd last button {rate.size}, the others {size}");
                 foreach (var name in cells.Take(4))
                     if (Vector2.Distance(Cell(name).size, size) > Slack) problems.Add($"{where}: {name} {Cell(name).size} with Credits hidden, {size} before");
             });
@@ -595,7 +606,7 @@ namespace Kturker.UnityBase.Tests.EditMode
         // is the scene's only Danger button (the end cards' Menu loses nothing and stays Secondary); the settings card's
         // X is Close
         [Test]
-        public void Destructive_actions_and_card_closes_are_red()
+        public void Card_closes_are_red_and_scenes_have_no_danger_button()
         {
             var problems = new List<string>();
             var settings = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPrefab);
@@ -611,7 +622,8 @@ namespace Kturker.UnityBase.Tests.EditMode
             // cmpose:track3D
             scenes.Add("Assets/_Project/Features/Showcase/Track3D/Scenes/Track3D.unity");
             // /cmpose:track3D
-            const string pauseMenu = "Canvas/Pause/Panel/SafeArea/Card/Content/Menu";
+            // Pause's Menu is Secondary: a Danger button beside a card's primary is a second strong button, and a skin
+            // draws Danger with its Primary sprite
             foreach (var path in scenes)
             {
                 var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
@@ -619,8 +631,7 @@ namespace Kturker.UnityBase.Tests.EditMode
                 {
                     var danger = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<KitButton>(true))
                         .Where(b => b.Variant == KitButtonVariant.Danger).Select(b => LayoutStage.PathOf(b.transform)).ToList();
-                    if (danger.Count != 1 || danger[0] != pauseMenu)
-                        problems.Add($"{path}: Danger buttons {string.Join(", ", danger)}, not {pauseMenu} alone");
+                    if (danger.Count > 0) problems.Add($"{path}: Danger buttons {string.Join(", ", danger)}");
                 }
                 finally
                 {
@@ -830,7 +841,197 @@ namespace Kturker.UnityBase.Tests.EditMode
             }
             Assert.That(problems, Is.Empty, string.Join("\n", problems));
         }
+
+        // The HUD's score and "Best" stand on their plate (ShellHudView): with "Best" shown it covers both boxes, without it
+        // it still covers the score and ends above where "Best" would be
+        [Test]
+        public void Hud_score_and_best_stand_on_their_plate()
+        {
+            var problems = new List<string>();
+            ForEachScreen((name, screen, theme) => InScene(GameScene, screen, theme, canvas =>
+            {
+                var hud = canvas.GetComponentInChildren<ShellHudView>(true);
+                var content = Require(hud.transform, "Content");
+                Rect Part(string part) => LayoutStage.World((RectTransform)Require(content, part));
+                hud.Show(null);
+                hud.ShowBest(128);
+                LayoutStage.Layout(canvas.gameObject);
+                var plate = Part("ScorePlate");
+                var best = Part("Best");
+                if (!Inside(plate, Part("Score"))) problems.Add($"{name}: the score {Part("Score")} off its plate {plate}");
+                if (!Inside(plate, best)) problems.Add($"{name}: Best {best} off its plate {plate}");
+                hud.Show(null);
+                LayoutStage.Layout(canvas.gameObject);
+                plate = Part("ScorePlate");
+                if (!Inside(plate, Part("Score"))) problems.Add($"{name}, no Best: the score {Part("Score")} off its plate {plate}");
+                if (plate.yMin < best.center.y) problems.Add($"{name}, no Best: the plate {plate} reaches down past the middle of Best's place {best}");
+            }));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        // The sample's panel in the Game scene's module slot with what the flags put into its slots at runtime (the GitHub
+        // card, Leaderboard and Achievements, Bonus), laid out on screen
+        private static GameObject StageSample(Transform canvas, Vector2 screen, IThemeSource theme)
+        {
+            var slot = canvas.GetComponentInChildren<ModuleSlot>(true);
+            var panel = Object.Instantiate(LoadPrefab("Assets/_Project/Features/Sample/Resources/Sample/SampleView.prefab"), slot.Content, false);
+            // cmpose:network
+            Object.Instantiate(LoadPrefab("Assets/_Project/Features/Sample/Network/Resources/SampleNetwork/GitHubUserCard.prefab"),
+                Require(panel.transform, "Scroll/Body/Extras"), false);
+            // /cmpose:network
+            // cmpose:leaderboards
+            Object.Instantiate(LoadPrefab("Assets/_Project/Features/Sample/Leaderboards/Resources/SampleLeaderboards/Scores.prefab"),
+                Require(panel.transform, "Scroll/Body/Scores"), false);
+            // /cmpose:leaderboards
+            // cmpose:ads
+            Object.Instantiate(LoadPrefab("Assets/_Project/Features/Sample/Ads/Resources/SampleAds/Bonus.prefab"),
+                Require(panel.transform, "Scroll/Body/Actions"), false);
+            // /cmpose:ads
+            LayoutStage.Lay(canvas.gameObject, screen, theme);
+            slot.Fit();
+            LayoutStage.Layout(canvas.gameObject);
+            return panel;
+        }
+
+        // The sample's panel stands under the game shell's HUD (SampleView: Body scrolls below HudClearance): with the flags'
+        // card and buttons in its slots, on every screen no text, control or card of the panel comes within KitLayout.Gap of
+        // the HUD's score, "Best", their plate, "Level n", the items row or the pause button
+        [Test]
+        public void Sample_panel_clears_the_hud()
+        {
+            var problems = new List<string>();
+            ForEachScreen((name, screen, theme) => InScene(GameScene, screen, theme, canvas =>
+            {
+                var panel = StageSample(canvas, screen, theme);
+                var hud = Require(canvas, "SafeArea/ShellHud/Content");
+                var hudParts = new[] { "ScorePlate", "Score", "Best", "LevelPill", "Items" }
+                    .Select(part => (Name: part, Rect: LayoutStage.World((RectTransform)Require(hud, part)))).ToList();
+                hudParts.Add(("PauseButton", LayoutStage.World((RectTransform)Require(canvas, "Pause/SafeArea/PauseButton"))));
+                // Controls, texts, and pictures that are no control's part (the GitHub card)
+                var parts = panel.GetComponentsInChildren<Selectable>().Select(c => (RectTransform)c.transform)
+                    .Concat(panel.GetComponentsInChildren<TMP_Text>().Where(t => t.GetComponentInParent<Selectable>() == null).Select(t => t.rectTransform))
+                    .Concat(panel.GetComponentsInChildren<Image>().Where(i => i.GetComponentInParent<Selectable>() == null).Select(i => i.rectTransform));
+                foreach (var part in parts)
+                {
+                    var rect = LayoutStage.World(part);
+                    foreach (var (hudName, hudRect) in hudParts)
+                    {
+                        var gap = LayoutStage.Distance(rect, hudRect);
+                        if (gap < KitLayout.Gap - Slack)
+                            problems.Add($"{name}: {LayoutStage.PathOf(part)} {rect} {gap:0} from the HUD's {hudName} {hudRect}");
+                    }
+                }
+            }));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        // One primary per card: Pause, the end cards and the guide each draw one strong button (DrawnStrong: what shows, in a
+        // family and with a skin), and their buttons (the pause button and a card's round Close aside) are one size, as
+        // wide and as tall as each other
+        [Test]
+        public void Cards_have_one_primary_and_equal_buttons()
+        {
+            var problems = new List<string>();
+            ForEachScreen((name, screen, theme) => InScene(GameScene, screen, theme, canvas =>
+            {
+                foreach (var card in new[] { "Pause/Panel", "ShellGameOver/Panel", "LevelComplete/Panel", "LevelFailed/Panel", "Guide/Panel" })
+                {
+                    var buttons = Require(canvas, card).GetComponentsInChildren<KitButton>().Where(b => !KitButton.IsRound(b.Variant)).ToList();
+                    var primaries = buttons.Where(DrawnStrong).Select(b => b.name).ToList();
+                    if (primaries.Count != 1) problems.Add($"{name} {card}: {primaries.Count} primaries ({string.Join(", ", primaries)})");
+                    var first = (RectTransform)buttons[0].transform;
+                    foreach (var button in buttons.Skip(1))
+                    {
+                        var size = ((RectTransform)button.transform).rect.size;
+                        if (Vector2.Distance(size, first.rect.size) > Slack)
+                            problems.Add($"{name} {card}: {button.name} {size}, {first.name} {first.rect.size}");
+                    }
+                }
+            }));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+
+        // A button drawn to stand out: with a skin that dresses it, its body shows the skin's Primary or Play sprite (a skin
+        // draws Danger with its Primary sprite); without, its body is Primary, Accent (Play) or Danger
+        private static bool DrawnStrong(KitButton button)
+        {
+            var body = button.Body;
+            var skin = GameSkin.Current;
+            if (skin != null && skin.Button(button.Variant) != null)
+            {
+                foreach (var variant in new[] { KitButtonVariant.Primary, KitButtonVariant.Play })
+                {
+                    var strong = skin.Button(variant);
+                    if (strong != null && (body.sprite == strong.Normal || body.sprite == strong.Pressed)) return true;
+                }
+                return false;
+            }
+            var role = body.GetComponent<ThemedGraphic>().Role;
+            return role == ThemeRole.Primary || role == ThemeRole.Accent || role == ThemeRole.Danger;
+        }
+
+        // An end card without Continue is shorter by its row (ShellCardView): the room between the card's top parts and its
+        // primary is what it is above Continue when Continue shows, so no empty band is left where Continue was
+        [Test]
+        public void End_cards_without_continue_leave_no_empty_band()
+        {
+            var problems = new List<string>();
+            ForEachScreen((name, screen, theme) => InScene(GameScene, screen, theme, canvas =>
+            {
+                foreach (var (card, above) in new[] { ("ShellGameOver", "NewBest"), ("LevelFailed", "Subtitle") })
+                {
+                    var view = Require(canvas, card).GetComponent<ShellCardView>();
+                    var panel = (RectTransform)Require(canvas, $"{card}/Panel/SafeArea/Card");
+                    var content = Require(panel, "Content");
+                    float Room(string below)
+                    {
+                        LayoutStage.Layout(canvas.gameObject);
+                        return In(panel, (RectTransform)Require(content, above)).yMin - In(panel, (RectTransform)Require(content, below)).yMax;
+                    }
+                    view.ShowContinue(true, false);
+                    var shown = Room("ContinueButton");
+                    view.ShowContinue(false, false);
+                    var hidden = Room("Retry");
+                    if (Mathf.Abs(hidden - shown) > 1f) problems.Add($"{name} {card}: {hidden:0} units above Retry without Continue, {shown:0} above Continue with it");
+                    view.ShowContinue(true, false);
+                }
+            }));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
         // /cmpose:sample
+
+        // cmpose:runner2D
+        // cmpose:ads
+        // The showcase's game-over card is its action slot's row shorter while the slot shows nothing (GameOverView.FitActions,
+        // called by the ads flag's Continue row as it changes): the room between the card's top parts and Retry without it
+        // is what it is above the slot with Continue showing
+        [Test]
+        public void Showcase_game_over_without_continue_leaves_no_empty_band()
+        {
+            var problems = new List<string>();
+            ForEachScreen((name, screen, theme) => InScene("Assets/_Project/Features/Showcase/Runner2D/Scenes/Runner2D.unity", screen, theme, canvas =>
+            {
+                var view = Require(canvas, "GameOver").GetComponent<GameOverView>();
+                var row = Object.Instantiate(LoadPrefab("Assets/_Project/Features/Showcase/Common/Ads/Resources/ShowcaseAds/Continue.prefab"),
+                    view.ActionSlot, false).GetComponent<ContinueView>();
+                LayoutStage.Lay(canvas.gameObject, screen, theme);
+                var panel = (RectTransform)Require(canvas, "GameOver/Panel/SafeArea/Card");
+                var content = Require(panel, "Content");
+                float Room(string below)
+                {
+                    LayoutStage.Layout(canvas.gameObject);
+                    return In(panel, (RectTransform)Require(content, "NewBest")).yMin - In(panel, (RectTransform)Require(content, below)).yMax;
+                }
+                row.Show(true);
+                var shown = Room("Actions");
+                row.Hide();
+                var hidden = Room("Retry");
+                if (Mathf.Abs(hidden - shown) > 1f) problems.Add($"{name}: {hidden:0} units above Retry without Continue, {shown:0} above the slot with it");
+            }));
+            Assert.That(problems, Is.Empty, string.Join("\n", problems));
+        }
+        // /cmpose:ads
+        // /cmpose:runner2D
 
         // The touch groups of each screen: (name, root) whose active Selectables are measured together
         private void ForEachTouchGroup(string name, Vector2 screen, IThemeSource theme, Action<string, Transform> check)
@@ -847,6 +1048,8 @@ namespace Kturker.UnityBase.Tests.EditMode
                 check($"{name} HUD", Require(canvas, "SafeArea/ShellHud"));
                 check($"{name} Level complete", Require(canvas, "LevelComplete"));
             });
+            // The sample's panel with the flags' parts: it scrolls rather than shrink, so its controls keep MinTouch
+            InScene(GameScene, screen, theme, canvas => check($"{name} Sample", StageSample(canvas, screen, theme).transform));
             // /cmpose:sample
         }
 

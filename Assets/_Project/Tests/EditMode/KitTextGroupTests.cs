@@ -27,6 +27,9 @@ namespace Kturker.UnityBase.Tests.EditMode
         [SetUp]
         public void MakeCanvas()
         {
+            // A game Compass dressed ships a skin, whose fonts win over the style's (ThemeStyle.FontFor): these tests
+            // start without one either way, so a game's own skin font keeps them green
+            GameSkin.ForTests(GameSkin.Parse("{}", _ => null, _ => null));
             canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             made.Add(canvas);
             ((RectTransform)canvas.transform).sizeDelta = new Vector2(1080f, 1920f);
@@ -38,6 +41,7 @@ namespace Kturker.UnityBase.Tests.EditMode
         [TearDown]
         public void Clean()
         {
+            GameSkin.ForTests(null);
             foreach (var o in made)
                 if (o != null) Object.DestroyImmediate(o);
             made.Clear();

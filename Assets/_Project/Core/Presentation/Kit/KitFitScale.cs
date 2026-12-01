@@ -37,6 +37,8 @@ namespace Kturker.UnityBase.Core.Presentation
         private float fittedHeight = -1f;
         // Growing or scaling the box may call back here: one fit at a time
         private bool fitting;
+        // Units off the grown base height (SetShortening); not serialized: the view that sets it sets it again
+        private float shortening;
         // A stretched card's side offsets before the shares first set them (kept for SetBounded(false))
         private bool spanned;
         private float ownLeft, ownRight;
@@ -45,6 +47,17 @@ namespace Kturker.UnityBase.Core.Presentation
         public bool Bounded => bounded;
         // The scale the last fit gave the box (KitSheet pops a centred panel to it)
         public float Scale => scale;
+        // How much shorter than its grown base height a fixed-height box is (units)
+        public float Shortening => shortening;
+
+        // Makes a fixed-height box units shorter than its base height grown for the screen (an end card without its Continue
+        // row: the row's buttons do not grow with a tall screen, so neither does the room they leave) and fits it again
+        public void SetShortening(float units)
+        {
+            if (Mathf.Approximately(shortening, units)) return;
+            shortening = units;
+            Fit();
+        }
 
         // Held to the shares or not (the margin fit only): fitted again at once when it changes, a stretched card given back
         // the sides it had before the shares set them
@@ -134,13 +147,13 @@ namespace Kturker.UnityBase.Core.Presentation
             if (!Mathf.Approximately(rect.offsetMax.x, -inset)) rect.offsetMax = new Vector2(-inset, rect.offsetMax.y);
         }
 
-        // The box becomes its base height times how much taller than the reference the parent is (never shorter), around
-        // its middle anchor
+        // The box becomes its base height times how much taller than the reference the parent is (never shorter), less its
+        // shortening, around its middle anchor
         private float Grow(RectTransform rect, float height)
         {
             // A box saved while grown kept its base: trusted until this one has fitted, then a height it did not give wins
             if (baseHeight <= 0f || (fittedHeight > 0f && !Mathf.Approximately(height, fittedHeight))) baseHeight = height;
-            var target = baseHeight * Mathf.Max(1f, parentSize.y / ReferenceHeight);
+            var target = baseHeight * Mathf.Max(1f, parentSize.y / ReferenceHeight) - shortening;
             if (!Mathf.Approximately(height, target)) rect.sizeDelta = new Vector2(rect.sizeDelta.x, rect.sizeDelta.y + target - height);
             fittedHeight = target;
             return target;

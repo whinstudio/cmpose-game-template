@@ -7,7 +7,9 @@
         "Assets/_Project/Features/Sample/Presentation/SavedCompletionCounter.cs",
         "Assets/_Project/Features/Shell/GameShell/LevelProgress.cs",
         "Assets/_Project/Features/Economy/SavedEconomyStore.cs",
-        "Assets/_Project/Features/Showcase/Common/Save"
+        "Assets/_Project/Features/Showcase/Common/Save",
+        "Assets/_Project/Tests/EditMode/SaveFolderSetUp.cs",
+        "Assets/_Project/Tests/PlayMode/SaveFolderSetUp.cs"
       ],
       "asmdefs": ["Kturker.UnityBase.Core.Save", "Kturker.UnityBase.Features.Showcase.Common.Save"],
       "packages": []

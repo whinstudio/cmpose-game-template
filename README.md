@@ -77,7 +77,7 @@ Build your own screens with the kit in `Core/Presentation/Kit` instead of plain 
 // variants: Primary, Secondary, Icon, Play, Danger, Close
 var play = KitFactory.Button(parent, "Start", KitButtonVariant.Play);
 var shop = KitFactory.Button(parent, "Shop", KitButtonVariant.Secondary, sprite); // a glyph at its left
-var quit = KitFactory.Button(parent, "Menu", KitButtonVariant.Danger);     // red: an action that loses progress
+var reset = KitFactory.Button(parent, "Reset", KitButtonVariant.Danger);   // red: deletes something, alone on its card
 var card = KitFactory.Card(parent, "Card");      // also Sheet, Switch, Slider, Segmented, Badge, CountUp, Decor
 var close = KitFactory.Button(card.transform, "Close", KitButtonVariant.Close, KitSprites.Close); // a round red X
 uiBinder.BindTree(card.gameObject);
@@ -94,8 +94,9 @@ On a modal's or a bottom sheet's panel (`KitSheet`) only texts named `Title` or 
 are raised pills, like a store casual game's; `clean`, and a skin that dresses the buttons and panels in sprites, keep
 their own shapes.
 
-Use `Danger` for a button that loses or deletes something (leaving a run from Pause, a reset); a Menu that loses
-nothing stays `Secondary`. Both `Danger` and `Close` are red in every family. In those framed (chunky) families a
+Use `Danger` for a button that deletes something (a reset), on a card without another strong button: beside a
+card's primary it is a second one, and a skin draws it with its Primary sprite. Menu stays `Secondary`, on Pause too.
+Both `Danger` and `Close` are red in every family. In those framed (chunky) families a
 `Title` placed directly under a framed sheet's `Content` (or directly under a column card such as settings) sits on a
 Primary band at the top of the frame, in OnPrimary with a dark outline, and the Surface panel starts below it: keep the
 first row under the title at least `KitLayout.Gap` lower than the band. Any other text, control or picture on the band
@@ -106,8 +107,9 @@ of the card's layout (`LayoutElement.ignoreLayout`), so it overhangs the card by
 `KitFitScale` a margin of at least that overhang plus `KitLayout.Gap` so the X stays clear of the screen's edges.
 
 Screens follow the template's mobile UI rules: controls touched over at least 48 dp (126 units on the 1080-wide
-reference canvas), content in the safe area, at most one main button per screen, Close as an X at the top right,
-secondary buttons in a grid of equal cells (`KitButtonGrid`), and texts on one line, each group of them (titles, row
+reference canvas), content in the safe area, at most one main button per screen (and on each card: Pause, the end
+cards), a card's buttons one size, Close as an X at the top right, secondary buttons in a grid of equal cells
+(`KitButtonGrid`, an odd last one as wide as the others), and texts on one line, each group of them (titles, row
 labels, buttons, footer) at one shared size (`KitTextGroup`). A translation too long for its group's smallest size is
 shortened, the layout stays. The full list, with the tests that check each rule, is in
 [MAINTAINING.md, "Mobile UI rules"](MAINTAINING.md#mobile-ui-rules).
@@ -366,7 +368,8 @@ shell.SetScore(score);                   // counts up; SetBest(best), SetCounter
 var choice = await shell.ShowGameOver(score, best, newBest);   // Retry, Menu or Continue
 ```
 The game acts on the choice: Retry starts a new run, Menu loads the menu, Continue revives the run (offered once per
-run, only while a rewarded ad is ready or for premium players; ads part). Level games call
+run, only while a rewarded ad is ready or for premium players; ads part; a card without it is that much shorter). The
+score and "Best" stand on a plate in the theme's Surface colour, so they read over a dark or a light scene alike. Level games call
 `shell.CompleteLevel(level, stars)` and then `ShowLevelComplete(level, stars, reward)` (the stars, 0–3, land one by
 one and the reward counts up; Next or Menu) or `ShowLevelFailed(level)` (Retry, Continue or Menu); `CurrentLevel` is
 the level to play and the menu's Play button reads "Level n" once the level flow has begun. Progress and stars are kept

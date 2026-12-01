@@ -1,6 +1,7 @@
 using System;
 using Kturker.UnityBase.Core.Localization;
 using Kturker.UnityBase.Core.Presentation;
+using Kturker.UnityBase.Features.Shell.GameShell;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -105,6 +106,39 @@ namespace Kturker.UnityBase.Tests.EditMode
             foreach (ThemeRole role in Enum.GetValues(typeof(ThemeRole)))
                 Assert.That(palette.Get(role), Is.EqualTo(new Color(1f, 0f, (int)role / 10f, 1f)), role.ToString());
             Object.DestroyImmediate(palette);
+        }
+
+        // The HUD's plate takes the game's Surface and its score and "Best" the game's Text, from the palette a skin dresses
+        // (Palettes.Dress) as well as from a family's: through the plate (Surface at ShellHudView.PlateOpacity, blended in
+        // linear space over a black and a white scene) Text reads at 3:1 when it reads at 4.5:1 on Surface, as every family
+        // and Compass's skin palettes keep it. Checked on a light and a dark skin palette that recolour both roles
+        [Test]
+        public void Hud_text_reads_on_its_plate_in_a_skins_palette()
+        {
+            var asset = LightAsset();
+            foreach (var (name, text, surface) in new[] { ("light skin", "#2B2118", "#ECE3CE"), ("dark skin", "#F4E6C8", "#3B2A1E") })
+            {
+                var skin = GameSkin.Parse($"{{\"version\":2,\"palette\":{{\"Text\":\"{text}\",\"Surface\":\"{surface}\"}}}}", _ => null, _ => null);
+                var dressed = Palettes.Dress(asset, skin);
+                try
+                {
+                    Assert.That(dressed.Get(ThemeRole.Text), Is.Not.EqualTo(asset.Get(ThemeRole.Text)), $"{name}: the skin recolours Text");
+                    Assert.That(dressed.Get(ThemeRole.Surface), Is.Not.EqualTo(asset.Get(ThemeRole.Surface)), $"{name}: the skin recolours Surface");
+                    Assert.That(Contrast.Ratio(dressed.Get(ThemeRole.Text), dressed.Get(ThemeRole.Surface)), Is.GreaterThanOrEqualTo(Contrast.BodyText), name);
+                    var opacity = ShellHudView.PlateOpacity;
+                    foreach (var scene in new[] { Color.black, Color.white })
+                    {
+                        var plate = (dressed.Get(ThemeRole.Surface).linear * opacity + scene.linear * (1f - opacity)).gamma;
+                        plate.a = 1f;
+                        Assert.That(Contrast.Ratio(dressed.Get(ThemeRole.Text), plate), Is.GreaterThanOrEqualTo(Contrast.NonText),
+                            $"{name}: Text on the plate over a {(scene == Color.black ? "black" : "white")} scene");
+                    }
+                }
+                finally
+                {
+                    if (dressed != asset) Object.DestroyImmediate(dressed);
+                }
+            }
         }
 
         [Test]
