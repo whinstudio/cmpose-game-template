@@ -5,7 +5,8 @@ using NUnit.Framework;
 namespace Kturker.UnityBase.Core.Purchases.Tests
 {
     // The shop's ledger: a bought row pays once per store transaction, whether it arrives by the purchase event, by a
-    // customer info or by both; history from before this install's first launch pays nothing
+    // customer info or by both; a consumable from before this install's first launch pays nothing; a one-time row pays
+    // once per ledger, by ownership
     public sealed class ShopGrantsTests
     {
         private const string Json =
@@ -39,6 +40,90 @@ namespace Kturker.UnityBase.Core.Purchases.Tests
             }
 
             public EconomyState State => Store.Load();
+        }
+
+        // The real RevenueCatPurchases over the fake gateway, with RevenueCat already started (it answered: nothing bought)
+        private static RevenueCatPurchases Granting(out Economy economy, out FakeRevenueCatGateway gateway)
+        {
+            var store = new MemoryEconomyStore();
+            store.Save(new EconomyState { FirstLaunchUtcTicks = FirstLaunch.Ticks });
+            var config = EconomyConfig.Parse(Json);
+            economy = new Economy(config, store);
+            gateway = new FakeRevenueCatGateway();
+            var purchases = new RevenueCatPurchases(gateway, new Kturker.UnityBase.Tests.EditMode.FakePreferences(),
+                new Kturker.UnityBase.Tests.EditMode.FakeLog(), new Kturker.UnityBase.Tests.EditMode.FakeClock(), "test_key", true);
+            purchases.Start();
+            var grants = new ShopGrants(economy, purchases, new EconomyShopCatalog(config), () => FirstLaunch);
+            grants.Initialize();
+            return purchases;
+        }
+
+        [Test]
+        public void an_unverified_customer_info_pays_nothing_and_the_verified_one_pays_once()
+        {
+            Granting(out var economy, out var gateway);
+            var transaction = FakeRevenueCatGateway.Transaction("t1", "coins_2");
+
+            gateway.Push(new CustomerSnapshot(new string[0], new[] { transaction }, verificationFailed: true));
+            Assert.That(economy.Coins, Is.Zero);
+
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], transaction));
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], transaction));
+            Assert.That(economy.Coins, Is.EqualTo(300));
+        }
+
+        [Test]
+        public void a_purchase_answered_unverified_pays_nothing_until_a_verified_customer_info()
+        {
+            var purchases = Granting(out var economy, out var gateway);
+            gateway.Offerings = FakeRevenueCatGateway.Offering("coins_2");
+            var transaction = FakeRevenueCatGateway.Transaction("t1", "coins_2");
+            gateway.PurchaseReply = FakeRevenueCatGateway.Bought(
+                new CustomerSnapshot(new string[0], new[] { transaction }, verificationFailed: true), transaction);
+
+            purchases.PurchaseAsync("coins_2", System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(economy.Coins, Is.Zero);
+
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], transaction));
+            Assert.That(economy.Coins, Is.EqualTo(300));
+        }
+
+        // The purchase result carries the store's id, the customer info RevenueCat's: a purchase whose customer info
+        // does not list it yet pays once, when a customer info does
+        [Test]
+        public void a_purchase_seen_first_without_then_with_its_customer_info_entry_pays_once()
+        {
+            var purchases = Granting(out var economy, out var gateway);
+            gateway.Offerings = FakeRevenueCatGateway.Offering("coins_2");
+            gateway.PurchaseReply = FakeRevenueCatGateway.Bought(FakeRevenueCatGateway.Free,
+                FakeRevenueCatGateway.Transaction("GPA.3372-1155-8812-40001", "coins_2"));
+
+            purchases.PurchaseAsync("coins_2", System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(economy.Coins, Is.Zero);
+
+            var listed = FakeRevenueCatGateway.Transaction("o1_abc", "coins_2");
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], listed));
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], listed));
+            Assert.That(economy.Coins, Is.EqualTo(300));
+        }
+
+        // An earlier purchase of the same pack (from before this install's first launch, so unpaid) is not taken for
+        // the new one while its customer info entry is missing
+        [Test]
+        public void a_purchase_without_its_customer_info_entry_does_not_pay_an_earlier_one_of_the_product()
+        {
+            var purchases = Granting(out var economy, out var gateway);
+            gateway.Offerings = FakeRevenueCatGateway.Offering("coins_2");
+            var earlier = new StoreTransaction("o1_old", "coins_2", FirstLaunch.AddDays(-3));
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], earlier));
+            gateway.PurchaseReply = FakeRevenueCatGateway.Bought(FakeRevenueCatGateway.Customer(new string[0], earlier),
+                FakeRevenueCatGateway.Transaction("GPA.1", "coins_2"));
+
+            purchases.PurchaseAsync("coins_2", System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(economy.Coins, Is.Zero);
+
+            gateway.Push(FakeRevenueCatGateway.Customer(new string[0], earlier, FakeRevenueCatGateway.Transaction("o1_new", "coins_2")));
+            Assert.That(economy.Coins, Is.EqualTo(300));
         }
 
         [Test]
@@ -167,6 +252,89 @@ namespace Kturker.UnityBase.Core.Purchases.Tests
 
             Assert.That(rig.Economy.Coins, Is.EqualTo(0));
             Assert.That(rig.State.GrantedTransactions, Is.Empty);
+        }
+
+        // A one-time row pays by ownership: the customer info lists it and the ledger has no grant for it, whenever it
+        // was bought (the first launch's time plays no part)
+        [Test]
+        public void an_owned_one_time_row_missing_from_the_ledger_pays_once_whatever_its_time()
+        {
+            var rig = new Rig();
+            var starter = new StoreTransaction("t5", "starter_pack", FirstLaunch.AddDays(-30));
+
+            rig.Purchases.RaiseTransactionsUpdated(new[] { starter });
+            rig.Purchases.RaiseTransactionsUpdated(new[] { starter });
+            rig.Purchases.RaiseProductPurchased(FakeRevenueCatGateway.Transaction("t5b", "starter_pack"));
+
+            Assert.That((rig.Economy.Coins, rig.Economy.Count("bomb")), Is.EqualTo((400, 2)));
+            Assert.That(rig.State.GrantedTransactions, Is.EqualTo(new[] { TransactionIds.OneTime("starter_pack"), "t5" }),
+                "one grant, by product (with the transaction that brought it)");
+        }
+
+        [Test]
+        public void a_one_time_id_is_a_hashed_id_of_its_own()
+        {
+            var id = TransactionIds.OneTime("starter_pack");
+
+            Assert.That(id, Does.Match("^tx:[0-9a-f]{32}$"));
+            Assert.That(id, Is.EqualTo(TransactionIds.OneTime("starter_pack")));
+            Assert.That(id, Is.Not.EqualTo(TransactionIds.OneTime("no_ads_bundle")));
+            Assert.That(id, Does.Not.Contain("starter_pack"));
+        }
+
+        // The device clock turned back before the first launch: the ledger already holds the pack, so the customer info
+        // that lists it pays nothing again
+        [Test]
+        public void a_clock_set_back_before_the_first_launch_does_not_pay_a_one_time_row_again()
+        {
+            var store = new MemoryEconomyStore();
+            var held = new EconomyState { Coins = 400 };
+            held.GrantedTransactions.Add(TransactionIds.OneTime("starter_pack"));
+            store.Save(held);
+            var config = EconomyConfig.Parse(Json);
+            var economy = new Economy(config, store);
+            var purchases = new FakePurchases();
+            new ShopGrants(economy, purchases, new EconomyShopCatalog(config), () => FirstLaunch.AddYears(-2)).Initialize();
+
+            purchases.RaiseTransactionsUpdated(new[] { FakeRevenueCatGateway.Transaction("t5", "starter_pack") });
+
+            Assert.That(economy.Coins, Is.EqualTo(400));
+            Assert.That(store.Load().GrantedTransactions, Is.EqualTo(new[] { TransactionIds.OneTime("starter_pack") }));
+        }
+
+        // A ledger that paid the pack under its store transaction (before one-time rows were paid by ownership) does not
+        // pay it again by product
+        [Test]
+        public void a_one_time_row_paid_under_its_transaction_id_pays_nothing_by_ownership()
+        {
+            var store = new MemoryEconomyStore();
+            var held = new EconomyState { FirstLaunchUtcTicks = FirstLaunch.Ticks, Coins = 400 };
+            held.GrantedTransactions.Add("t5");
+            store.Save(held);
+            var config = EconomyConfig.Parse(Json);
+            var economy = new Economy(config, store);
+            var purchases = new FakePurchases();
+            new ShopGrants(economy, purchases, new EconomyShopCatalog(config), () => FirstLaunch).Initialize();
+
+            purchases.RaiseTransactionsUpdated(new[] { FakeRevenueCatGateway.Transaction("t5", "starter_pack") });
+
+            Assert.That(economy.Coins, Is.EqualTo(400));
+            Assert.That(store.Load().GrantedTransactions, Is.EqualTo(new[] { "t5" }));
+        }
+
+        // A consumable keeps the first launch's cut: its history from before this install pays nothing
+        [Test]
+        public void a_consumable_before_the_first_launch_still_pays_nothing_next_to_an_owned_one_time_row()
+        {
+            var rig = new Rig();
+            rig.Purchases.RaiseTransactionsUpdated(new[]
+            {
+                new StoreTransaction("t0", "coins_2", FirstLaunch.AddDays(-3)),
+                new StoreTransaction("t5", "starter_pack", FirstLaunch.AddDays(-3))
+            });
+
+            Assert.That(rig.Economy.Coins, Is.EqualTo(400), "the pack only");
+            Assert.That(rig.State.GrantedTransactions, Does.Not.Contain("t0"));
         }
 
         [Test]

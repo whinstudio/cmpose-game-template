@@ -7,7 +7,8 @@ using Kturker.UnityBase.Core.Navigation;
 namespace Kturker.UnityBase.Core.DeepLink
 {
     // Maps a link's path to a handler: 'menu' opens the menu, 'game' the registered game (GameScene); features add paths with Register.
-    // Unknown paths and text that is not a link are logged as warnings and ignored.
+    // Unknown paths and text that is not a link are logged as warnings and ignored. Only the path is ever logged, never
+    // the link itself (its query may carry codes or tokens).
     public sealed class DeepLinkRouter
     {
         private readonly Dictionary<string, Action<DeepLinkRequest>> routes = new Dictionary<string, Action<DeepLinkRequest>>(StringComparer.Ordinal);
@@ -36,7 +37,7 @@ namespace Kturker.UnityBase.Core.DeepLink
         {
             if (!DeepLinkRequest.TryParse(url, out var request))
             {
-                log.Warning($"Deep link ignored, not a link: {url}");
+                log.Warning("Deep link ignored, not a link");
                 return false;
             }
             if (!routes.TryGetValue(request.Path, out var handler))

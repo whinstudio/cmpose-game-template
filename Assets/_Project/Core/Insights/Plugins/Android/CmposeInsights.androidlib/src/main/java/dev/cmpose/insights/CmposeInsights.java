@@ -36,6 +36,11 @@ public final class CmposeInsights {
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled);
     }
 
+    // The reports kept on the device while collection was off; they are never sent
+    public static void deleteUnsentCrashReports() {
+        FirebaseCrashlytics.getInstance().deleteUnsentReports();
+    }
+
     public static void logEvent(final String name, final Bundle parameters) {
         FirebaseAnalytics.getInstance(context).logEvent(name, parameters);
     }

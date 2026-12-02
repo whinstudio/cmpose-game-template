@@ -39,8 +39,8 @@ Open the folder with Unity Hub using editor **6000.3.25f1** (Android Build Suppo
   bottom; Close is the X at the top right. Credits shows `Assets/_Project/Resources/Credits.txt` (plain
   text, as written, in a scrolling screen), then the open-source licences. The template ships without that file: with
   no file, or a blank one, there is no Credits button. In landscape the card puts its rows and
-  buttons side by side. Every text stays on one line in every language; the card's rules (and the tests that hold
-  them) are in [MAINTAINING.md, "Mobile UI rules"](MAINTAINING.md#mobile-ui-rules). Settings are saved with
+  buttons side by side. Every text stays on one line in every language; the card follows the mobile UI rules below,
+  and EditMode tests hold them. Settings are saved with
   PlayerPrefs. While room is kept for the ads banner at the top of the menu (from before the ad loads, so nothing
   moves when it arrives), the top bar moves down one button height more, so no button sits next to the ad. Add a
   feature's button to the row (up to three per side; the `MenuSide.Left` ones come first, then the `Right` ones, each
@@ -111,8 +111,7 @@ reference canvas), content in the safe area, at most one main button per screen 
 cards), a card's buttons one size, Close as an X at the top right, secondary buttons in a grid of equal cells
 (`KitButtonGrid`, an odd last one as wide as the others), and texts on one line, each group of them (titles, row
 labels, buttons, footer) at one shared size (`KitTextGroup`). A translation too long for its group's smallest size is
-shortened, the layout stays. The full list, with the tests that check each rule, is in
-[MAINTAINING.md, "Mobile UI rules"](MAINTAINING.md#mobile-ui-rules).
+shortened, the layout stays. EditMode tests check each of these rules.
 
 Your game's own look goes on top of the family. Put a title logo at `Assets/_Project/Resources/Branding/title-logo.png`
 (imported as a Sprite, transparent) and the menu and the boot screen show it instead of the title text; a picture at
@@ -156,6 +155,8 @@ store.Save(Schema, progress);
 `Progress` is a `[Serializable]` class (`JsonUtility`). Writes are atomic (a crash keeps the previous save) and the
 previous save stays as a backup. When the data's shape changes, raise the version and pass an `ISaveMigration`
 for each step (`From`, `To`, a function on the data JSON); a save from a newer version of the game is not loaded.
+On Android the data folder is internal storage; saves an earlier build kept in external storage are moved there once,
+on the first launch after the update.
 Preferences (sound, vibration, language) stay in `IPreferences`. The save system and its tests are in `Core/Save/`.
 <!-- /cmpose:saveSystem -->
 
@@ -206,8 +207,8 @@ purchases.Changed += Refresh;   // after a purchase, a restore or RevenueCat's o
 ```
 
 Open the shop from your own button with `IShop.Show(ShopSource.Menu)` while `IShop.CanShow` (purchases available and a
-row left to sell). Bought coins and boosters reach the wallet once per store transaction (`ShopGrants`). The shop in
-`Assets/_Project/Features/Shell/Purchases` shows the flow; redraw it for your game.
+row left to sell). Bought coins and boosters reach the wallet once per store transaction, a one-time row's once per
+wallet (`ShopGrants`). The shop in `Assets/_Project/Features/Shell/Purchases` shows the flow; redraw it for your game.
 
 The template uses RevenueCat's **Test Store** key: development builds (`tools/unity.sh android . out.apk --development`,
 or Development Build in Build Settings) list test packages and complete test purchases without a store account. Release
@@ -316,10 +317,13 @@ then open the game again: Crashlytics sends a report at the next start, and the 
 On iOS use a device or a signed simulator build (an unsigned one cannot send), and a Release build: Debug builds make
 no dSYM, so Crashlytics holds their native crashes as "missing dSYM".
 
-**Consent.** Analytics is off when the game starts. With the ads flag it waits for the player's answer to Google's
-consent form and follows it (a player who refuses gets no analytics, even though non-personalised ads may still
-show), also when the player changes it later in Settings → Ad choices; without the ads flag it is on from the
-start. Crash reports do not wait for consent. `insights.SetCollectionEnabled(false)` turns
+**Consent.** Crash reports and analytics are off when the game starts. With the ads flag they wait for the player's
+answer to Google's consent form and follow it (a player who refuses gets neither, even though non-personalised ads
+may still show), also when the player changes it later in Settings → Ad choices: withdrawing turns both off again.
+Without the ads flag they are on from the start. Nothing is captured while they are off.
+Crash reports the device kept while they were off are deleted when the player refuses or withdraws, so they are never
+sent.
+`insights.SetCollectionEnabled(false)` turns
 both off (for a setting of your own; the template does not remember it, so call it at every start), `true` turns
 them on again.
 
@@ -345,7 +349,7 @@ iOS release builds upload their dSYMs during the build.
 
 ## Showcase or blank
 
-cmpose.dev/game makes two kinds of project from this template. **Blank** gives you the menu, settings and the
+The cmpose generator (`game_generate`) makes two kinds of project from this template. **Blank** gives you the menu, settings and the
 `Features/Sample` screen to start your own game from. **Showcase** gives you a small playable game instead, picked by
 the render: with the 2D render a tap-to-jump endless runner (`Features/Showcase/Runner2D`), with the 3D render a
 three-lane endless track (`Features/Showcase/Track3D`: swipe to change lanes, tap to jump over gaps, dodge the blocks,

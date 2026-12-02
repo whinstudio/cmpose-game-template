@@ -22,6 +22,9 @@ namespace Kturker.UnityBase.Core.Insights
         private static extern void CmposeInsightsSetCrashlytics([MarshalAs(UnmanagedType.U1)] bool enabled);
 
         [DllImport("__Internal")]
+        private static extern void CmposeInsightsDeleteUnsentCrashReports();
+
+        [DllImport("__Internal")]
         private static extern void CmposeInsightsLogEvent(string name, string paramsJson);
 
         [DllImport("__Internal")]
@@ -55,6 +58,9 @@ namespace Kturker.UnityBase.Core.Insights
         public void SetAnalyticsEnabled(bool enabled) => Call("setAnalyticsEnabled", () => CmposeInsightsSetAnalytics(enabled));
 
         public void SetCrashlyticsEnabled(bool enabled) => Call("setCrashlyticsEnabled", () => CmposeInsightsSetCrashlytics(enabled));
+
+        public void DeleteUnsentCrashReports() =>
+            Call("deleteUnsentCrashReports", CmposeInsightsDeleteUnsentCrashReports);
 
         public void LogEvent(string name, IReadOnlyDictionary<string, object> parameters) =>
             Call("logEvent", () => CmposeInsightsLogEvent(name, IosInsightsFormat.ToJson(parameters)));

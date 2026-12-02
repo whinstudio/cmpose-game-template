@@ -93,14 +93,170 @@ namespace Kturker.UnityBase.Core.Insights.Tests
 
             gateway.Calls.Clear();
             consent.Answer(true);
-            CollectionAssert.AreEqual(new[] { "analytics True" }, gateway.Calls);
+            CollectionAssert.AreEquivalent(new[] { "crashlytics True", "analytics True" }, gateway.Calls);
 
             gateway.Calls.Clear();
             consent.Answer(false);
-            CollectionAssert.AreEqual(new[] { "analytics False" }, gateway.Calls);
+            CollectionAssert.AreEquivalent(new[] { "crashlytics False", "analytics False", "delete unsent" },
+                gateway.Calls);
 
             gateway.Calls.Clear();
             consent.Answer(null);
+            CollectionAssert.IsEmpty(gateway.Calls);
+        }
+
+        [Test]
+        public void Crash_reports_stay_off_until_consent_is_granted()
+        {
+            consent.Granted = null;
+            var insights = Make();
+            insights.Start();
+            CollectionAssert.Contains(gateway.Calls, "crashlytics False");
+            CollectionAssert.DoesNotContain(gateway.Calls, "crashlytics True");
+
+            gateway.Calls.Clear();
+            source.Raise("Boom: before", EditorTrace, LogKind.Exception);
+            source.Raise("careful", "", LogKind.Warning);
+            insights.RecordException(new InvalidOperationException("before"));
+            insights.Log("note");
+            insights.Tick();
+            CollectionAssert.IsEmpty(gateway.Calls);
+
+            consent.Answer(true);
+            CollectionAssert.Contains(gateway.Calls, "crashlytics True");
+            gateway.Calls.Clear();
+            source.Raise("Boom: after", EditorTrace, LogKind.Exception);
+            insights.Tick();
+            CollectionAssert.AreEqual(new[] { "exception Boom after" }, gateway.Calls);
+        }
+
+        [Test]
+        public void Refused_consent_keeps_crash_reports_off()
+        {
+            consent.Granted = false;
+            var insights = Make();
+            insights.Start();
+            CollectionAssert.Contains(gateway.Calls, "crashlytics False");
+            CollectionAssert.DoesNotContain(gateway.Calls, "crashlytics True");
+
+            gateway.Calls.Clear();
+            source.Raise("Boom: x", EditorTrace, LogKind.Exception);
+            insights.RecordException(new InvalidOperationException("x"));
+            insights.Log("note");
+            insights.Tick();
+            CollectionAssert.IsEmpty(gateway.Calls);
+        }
+
+        [Test]
+        public void Withdrawn_consent_turns_crash_reports_off_and_drops_what_was_queued()
+        {
+            var insights = Started();
+            source.Raise("Boom: queued", EditorTrace, LogKind.Exception);
+            insights.Log("queued note");
+
+            consent.Answer(false);
+            CollectionAssert.AreEqual(new[] { "crashlytics False", "analytics False", "delete unsent" }, gateway.Calls);
+
+            gateway.Calls.Clear();
+            insights.Tick();
+            source.Raise("Boom: later", EditorTrace, LogKind.Exception);
+            insights.RecordException(new InvalidOperationException("later"));
+            insights.Tick();
+            CollectionAssert.IsEmpty(gateway.Calls);
+
+            consent.Answer(null);
+            CollectionAssert.IsEmpty(gateway.Calls);
+        }
+
+        [Test]
+        public void Refused_consent_at_start_deletes_unsent_crash_reports_after_turning_them_off()
+        {
+            consent.Granted = false;
+            Make().Start();
+
+            var off = gateway.Calls.IndexOf("crashlytics False");
+            var delete = gateway.Calls.IndexOf("delete unsent");
+            Assert.That(off, Is.GreaterThanOrEqualTo(0));
+            Assert.That(delete, Is.GreaterThan(off));
+            Assert.AreEqual(1, gateway.Calls.Count(c => c == "delete unsent"));
+        }
+
+        [Test]
+        public void Unanswered_or_granted_consent_at_start_keeps_unsent_crash_reports()
+        {
+            consent.Granted = null;
+            Make().Start();
+            CollectionAssert.DoesNotContain(gateway.Calls, "delete unsent");
+
+            gateway.Calls.Clear();
+            consent.Granted = true;
+            Make().Start();
+            CollectionAssert.DoesNotContain(gateway.Calls, "delete unsent");
+        }
+
+        [Test]
+        public void Refusal_after_start_deletes_unsent_crash_reports_once()
+        {
+            consent.Granted = null;
+            var insights = Started();
+
+            consent.Answer(false);
+            CollectionAssert.AreEqual(new[] { "delete unsent" }, gateway.Calls);
+
+            gateway.Calls.Clear();
+            consent.Answer(false);
+            CollectionAssert.IsEmpty(gateway.Calls);
+
+            consent.Answer(null);
+            consent.Answer(false);
+            CollectionAssert.AreEqual(new[] { "delete unsent" }, gateway.Calls);
+            Assert.IsTrue(insights.IsEnabled);
+        }
+
+        [Test]
+        public void Refusal_deletes_unsent_crash_reports_while_the_game_switch_is_off()
+        {
+            var insights = Started();
+            insights.SetCollectionEnabled(false);
+            gateway.Calls.Clear();
+
+            consent.Answer(false);
+            CollectionAssert.AreEqual(new[] { "delete unsent" }, gateway.Calls);
+        }
+
+        [Test]
+        public void The_game_switch_alone_keeps_unsent_crash_reports()
+        {
+            var insights = Started();
+            insights.SetCollectionEnabled(false);
+
+            CollectionAssert.DoesNotContain(gateway.Calls, "delete unsent");
+        }
+
+        [Test]
+        public void Unsent_crash_reports_are_not_deleted_when_unconfigured_or_disabled()
+        {
+            consent.Granted = false;
+            Make(enabled: false).Start();
+            gateway.Configured = false;
+            Make().Start();
+            consent.Answer(true);
+            consent.Answer(false);
+
+            CollectionAssert.DoesNotContain(gateway.Calls, "delete unsent");
+        }
+
+        [Test]
+        public void Granted_consent_does_not_override_the_game_switch_for_crash_reports()
+        {
+            consent.Granted = null;
+            var insights = Started();
+            insights.SetCollectionEnabled(false);
+            gateway.Calls.Clear();
+
+            consent.Answer(true);
+            source.Raise("Boom: x", EditorTrace, LogKind.Exception);
+            insights.Tick();
             CollectionAssert.IsEmpty(gateway.Calls);
         }
 

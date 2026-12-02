@@ -13,6 +13,9 @@ namespace Kturker.UnityBase.Core.Insights
 
         void SetCrashlyticsEnabled(bool enabled);
 
+        // Deletes the crash reports kept on the device while collection was off, so they are never sent
+        void DeleteUnsentCrashReports();
+
         void LogEvent(string name, IReadOnlyDictionary<string, object> parameters);
 
         void SetUserId(string id);

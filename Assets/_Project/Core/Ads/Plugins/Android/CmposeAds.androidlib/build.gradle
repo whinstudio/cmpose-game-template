@@ -2,7 +2,7 @@ apply plugin: 'com.android.library'
 
 // The ads flag's Android side: the standard Google Mobile Ads SDK, UMP and the AndroidX libraries the GMA Unity
 // plugin needs (the versions of GoogleMobileAdsDependencies.xml and GoogleUmpDependencies.xml in com.google.ads.mobile;
-// EDM4U's Android resolution is off, see MAINTAINING.md "Ads") and R8 rules for the classes Unity calls through JNI.
+// EDM4U's Android resolution is off, see the template's maintainer notes, "Ads") and R8 rules for the classes Unity calls through JNI.
 android {
     namespace "dev.cmpose.ads"
     compileSdk getProperty("unity.compileSdkVersion") as int

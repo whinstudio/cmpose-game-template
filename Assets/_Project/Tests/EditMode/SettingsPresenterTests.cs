@@ -210,7 +210,7 @@ namespace Kturker.UnityBase.Tests.EditMode
             Assert.That(unsafeView.Buttons, Has.No.Member(SettingsButton.Support), "not https, http or mailto");
 
             var withSupport = new FakeSettingsView();
-            var presenter = Start(withSupport, config: Config(support: " https://whin.studio/apps/reef-submarine/ "));
+            var presenter = Start(withSupport, config: Config(support: " https://example.com/apps/my-game/ "));
             Assert.That(withSupport.Buttons, Has.Member(SettingsButton.Support));
 
             withSupport.Click(SettingsButton.Support);
@@ -218,7 +218,7 @@ namespace Kturker.UnityBase.Tests.EditMode
 
             presenter.Open();
             withSupport.Click(SettingsButton.Support);
-            Assert.That(urls.Opened, Is.EqualTo(new[] { "https://whin.studio/apps/reef-submarine/" }));
+            Assert.That(urls.Opened, Is.EqualTo(new[] { "https://example.com/apps/my-game/" }));
             Assert.That(feedback.Clicks, Is.EqualTo(1));
         }
 
@@ -245,18 +245,18 @@ namespace Kturker.UnityBase.Tests.EditMode
         [Test]
         public void Links_hide_when_their_url_is_blank()
         {
-            var presenter = Start(config: Config(privacy: " ", terms: "https://whin.studio/legal/reef-submarine/terms/"));
+            var presenter = Start(config: Config(privacy: " ", terms: "https://example.com/legal/my-game/terms/"));
             Assert.That(view.PrivacyLink, Is.False);
             Assert.That(view.TermsLink, Is.True);
 
             presenter.Open();
             view.ClickPrivacy();
             view.ClickTerms();
-            Assert.That(urls.Opened, Is.EqualTo(new[] { "https://whin.studio/legal/reef-submarine/terms/" }));
+            Assert.That(urls.Opened, Is.EqualTo(new[] { "https://example.com/legal/my-game/terms/" }));
             Assert.That(feedback.Clicks, Is.EqualTo(1));
 
             var both = new FakeSettingsView();
-            Start(both, config: Config(privacy: "https://whin.studio/legal/reef-submarine/privacy/", terms: "https://example.com/t"));
+            Start(both, config: Config(privacy: "https://example.com/legal/my-game/privacy/", terms: "https://example.com/t"));
             Assert.That(both.PrivacyLink, Is.True);
             Assert.That(both.TermsLink, Is.True);
         }

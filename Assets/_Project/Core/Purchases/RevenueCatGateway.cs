@@ -85,7 +85,10 @@ namespace Kturker.UnityBase.Core.Purchases
         private async UniTaskVoid ConfigureNextFrameAsync(string apiKey)
         {
             await UniTask.NextFrame();
-            purchases.Configure(Sdk.PurchasesConfiguration.Builder.Init(apiKey).Build());
+            // Trusted Entitlements: the SDK checks RevenueCat's signature on the customer info; 9.12.0 has only the
+            // informational mode, so Snapshot reads a failed check as no entitlements
+            purchases.Configure(Sdk.PurchasesConfiguration.Builder.Init(apiKey)
+                .SetEntitlementVerificationMode(Sdk.EntitlementVerificationMode.Informational).Build());
             ready.TrySetResult();
         }
 
@@ -145,10 +148,11 @@ namespace Kturker.UnityBase.Core.Purchases
         private static CustomerSnapshot Snapshot(Sdk.CustomerInfo info)
         {
             if (info == null) return CustomerSnapshot.Empty;
-            var active = info.Entitlements?.Active?.Keys.ToList() ?? new List<string>();
+            var active = info.Entitlements?.Active?.Where(e => e.Value?.Verification != Sdk.VerificationResult.Failed)
+                .Select(e => e.Key).ToList() ?? new List<string>();
             var transactions = info.NonSubscriptionTransactions?.Select(Transaction).Where(t => t != null).ToList()
                 ?? new List<StoreTransaction>();
-            return new CustomerSnapshot(active, transactions);
+            return new CustomerSnapshot(active, transactions, info.Entitlements?.Verification == Sdk.VerificationResult.Failed);
         }
 
         private static StoreTransaction Transaction(Sdk.StoreTransaction transaction) =>

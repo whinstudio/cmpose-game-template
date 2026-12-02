@@ -22,6 +22,9 @@ namespace Kturker.UnityBase.Core.Purchases.Tests
         public StoreReply<CustomerSnapshot> CustomerReply = StoreReply<CustomerSnapshot>.Ok(Free);
         // When set, CustomerInfoAsync waits for it (RevenueCat has not answered yet)
         public UniTaskCompletionSource<StoreReply<CustomerSnapshot>> PendingCustomer;
+        // When set, PurchaseAsync pushes it to the listener before it answers (RevenueCat's listener can deliver the
+        // purchase's customer info before the purchase callback)
+        public CustomerSnapshot PushDuringPurchase;
         private Action<CustomerSnapshot> listener;
 
         public static CustomerSnapshot Customer(IReadOnlyCollection<string> entitlements, params StoreTransaction[] transactions) =>
@@ -54,6 +57,7 @@ namespace Kturker.UnityBase.Core.Purchases.Tests
         public UniTask<StoreReply<PurchaseReply>> PurchaseAsync(string productId)
         {
             Purchased.Add(productId);
+            if (PushDuringPurchase != null) Push(PushDuringPurchase);
             return UniTask.FromResult(PurchaseReply);
         }
 

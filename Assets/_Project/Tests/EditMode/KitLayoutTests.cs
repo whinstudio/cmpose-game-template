@@ -284,7 +284,7 @@ namespace Kturker.UnityBase.Tests.EditMode
                 AssertCapitalsCentred(button, path);
             }
 
-            // A game may delete a skin font its skin does not name (MAINTAINING.md, "Skin fonts")
+            // A game may delete a skin font its skin does not name (the template's maintainer notes, "Skin fonts")
             var pixelify = SkinFonts.Load(SkinFonts.PixelifySans);
             if (pixelify == null) return;
             // The skin's font reaches the label after the button applied (its ThemedText bound alone): the capitals follow

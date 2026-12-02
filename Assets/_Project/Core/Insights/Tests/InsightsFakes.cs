@@ -21,6 +21,8 @@ namespace Kturker.UnityBase.Core.Insights.Tests
 
         public void SetCrashlyticsEnabled(bool enabled) => Calls.Add($"crashlytics {enabled}");
 
+        public void DeleteUnsentCrashReports() => Calls.Add("delete unsent");
+
         public void LogEvent(string name, IReadOnlyDictionary<string, object> parameters) =>
             Calls.Add($"event {name} {parameters?.Count ?? -1}");
 

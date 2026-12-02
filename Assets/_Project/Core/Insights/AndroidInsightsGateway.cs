@@ -41,6 +41,8 @@ namespace Kturker.UnityBase.Core.Insights
 
         public void SetCrashlyticsEnabled(bool enabled) => Call("setCrashlyticsEnabled", enabled);
 
+        public void DeleteUnsentCrashReports() => Call("deleteUnsentCrashReports");
+
         public void LogEvent(string name, IReadOnlyDictionary<string, object> parameters)
         {
             if (failed) return;

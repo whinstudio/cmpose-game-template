@@ -47,7 +47,7 @@ namespace Kturker.UnityBase.Features.Economy
         public int LoginDay { get => loginDay; set => loginDay = value; }
         public long LoginClaimedDay { get => loginClaimedDay; set => loginClaimedDay = value; }
         // The first launch with the shop's ledger, UTC DateTime ticks (0: not yet; an older save gets now on its first
-        // launch with it). Customer info older than this pays nothing (ShopGrants).
+        // launch with it). A consumable in a customer info older than this pays nothing (ShopGrants).
         public long FirstLaunchUtcTicks { get => firstLaunchUtcTicks; set => firstLaunchUtcTicks = value; }
 
         public List<BoosterStock> Boosters

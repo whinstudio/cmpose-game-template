@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace Kturker.UnityBase.Core.Insights.Editor
 {
-    // iOS side of the insights flag: analytics collection off at launch in Info.plist (the bridge turns it on after
-    // consent). When Assets/Firebase/GoogleService-Info.plist exists, it is copied into the app and the Crashlytics
+    // iOS side of the insights flag: analytics and crash collection off at launch in Info.plist (the bridge turns
+    // them on after consent). When Assets/Firebase/GoogleService-Info.plist exists, it is copied into the app and the Crashlytics
     // symbol upload is added to the app target; no file: Firebase never starts. The Pods (InsightsDependencies.xml)
     // are installed by EDM4U into UnityFramework, before this step (order 50).
     public sealed class InsightsXcodePostProcessor : IPostprocessBuildWithReport
@@ -36,6 +36,7 @@ namespace Kturker.UnityBase.Core.Insights.Editor
             var plist = new PlistDocument();
             plist.ReadFromFile(plistPath);
             plist.root.SetBoolean("FIREBASE_ANALYTICS_COLLECTION_ENABLED", false);
+            plist.root.SetBoolean("FirebaseCrashlyticsCollectionEnabled", false);
             plist.WriteToFile(plistPath);
 
             var projectPath = PBXProject.GetPBXProjectPath(outputPath);

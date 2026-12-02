@@ -87,6 +87,28 @@ namespace Kturker.UnityBase.Tests.EditMode
         }
 
         [Test]
+        public void Only_the_route_name_is_logged_never_the_url()
+        {
+            var log = new FakeLog();
+            var router = new DeepLinkRouter(new FakeSceneLoader(), TestGames.Game, log);
+            router.Register("shop", _ => { });
+
+            Assert.That(router.Route("unitybase://shop?code=abc123#frag"), Is.True);
+            Assert.That(router.Route("unitybase://settings?code=abc123"), Is.False);
+            Assert.That(router.Route("unitybase://?code=abc123"), Is.False);
+            Assert.That(router.Route("code=abc123"), Is.False);
+
+            Assert.That(log.Lines, Does.Contain("MARKER CMPOSE_DEEPLINK shop"));
+            Assert.That(log.Lines, Does.Contain("WARNING Deep link ignored, unknown path: settings"));
+            Assert.That(log.Lines, Does.Contain("WARNING Deep link ignored, not a link"));
+            foreach (var line in log.Lines)
+            {
+                Assert.That(line, Does.Not.Contain("abc123"));
+                Assert.That(line, Does.Not.Contain("unitybase://"));
+            }
+        }
+
+        [Test]
         public void The_game_path_opens_the_registered_game()
         {
             var loader = new FakeSceneLoader();

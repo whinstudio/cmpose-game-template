@@ -46,6 +46,13 @@ extern "C" void CmposeInsightsSetCrashlytics(bool enabled)
     [[FIRCrashlytics crashlytics] setCrashlyticsCollectionEnabled:enabled];
 }
 
+// The reports kept on the device while collection was off; they are never sent
+extern "C" void CmposeInsightsDeleteUnsentCrashReports()
+{
+    if (!CmposeInsightsReady()) return;
+    [[FIRCrashlytics crashlytics] deleteUnsentReports];
+}
+
 // paramsJson is a JSON object of strings and numbers (IosInsightsGateway writes it)
 extern "C" void CmposeInsightsLogEvent(const char* name, const char* paramsJson)
 {

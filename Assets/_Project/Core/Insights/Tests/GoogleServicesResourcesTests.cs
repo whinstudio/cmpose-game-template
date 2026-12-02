@@ -8,7 +8,7 @@ namespace Kturker.UnityBase.Core.Insights.Tests
 {
     public sealed class GoogleServicesResourcesTests
     {
-        private const string Package = "studio.whin.game";
+        private const string Package = "com.example.game";
         private const string BuildId = "0123456789abcdef0123456789abcdef";
 
         // Two Android apps in one project, as the Firebase console writes the file
@@ -22,7 +22,7 @@ namespace Kturker.UnityBase.Core.Insights.Tests
     {
       ""client_info"": {
         ""mobilesdk_app_id"": ""1:123456789012:android:other"",
-        ""android_client_info"": { ""package_name"": ""studio.whin.other"" }
+        ""android_client_info"": { ""package_name"": ""com.example.other"" }
       },
       ""oauth_client"": [],
       ""api_key"": [ { ""current_key"": ""other-key"" } ]
@@ -30,7 +30,7 @@ namespace Kturker.UnityBase.Core.Insights.Tests
     {
       ""client_info"": {
         ""mobilesdk_app_id"": ""1:123456789012:android:game"",
-        ""android_client_info"": { ""package_name"": ""studio.whin.game"" }
+        ""android_client_info"": { ""package_name"": ""com.example.game"" }
       },
       ""oauth_client"": [],
       ""api_key"": [ { ""current_key"": ""game-key"" } ],
@@ -70,9 +70,9 @@ namespace Kturker.UnityBase.Core.Insights.Tests
         [Test]
         public void No_client_for_the_package_fails_with_the_package_in_the_message()
         {
-            var e = Assert.Throws<InvalidOperationException>(() => GoogleServicesResources.ToValuesXml(Json, "studio.whin.missing", BuildId));
+            var e = Assert.Throws<InvalidOperationException>(() => GoogleServicesResources.ToValuesXml(Json, "com.example.missing", BuildId));
 
-            StringAssert.Contains("studio.whin.missing", e.Message);
+            StringAssert.Contains("com.example.missing", e.Message);
         }
 
         [Test]

@@ -26,8 +26,8 @@ namespace Kturker.UnityBase.Tests.EditMode
             made.Clear();
         }
 
-        // A game whose skin names no skin font may delete that font's folder (MAINTAINING.md, "Skin fonts"); a folder
-        // that is there must load
+        // A game whose skin names no skin font may delete that font's folder (the template's maintainer notes,
+        // "Skin fonts"); a folder that is there must load
         private static bool Removed(string id)
         {
             var path = SkinFonts.ResourcePath(id);

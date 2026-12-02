@@ -17,13 +17,15 @@ namespace Kturker.UnityBase.Core.Insights
         // An id the game owns (never an email or a name); null clears it
         void SetUserId(string id);
 
-        // A non-fatal crash report with the exception's stack
+        // A non-fatal crash report with the exception's stack; dropped while crash reports are off (no consent yet,
+        // consent withdrawn or collection disabled)
         void RecordException(Exception exception);
 
-        // A breadcrumb shown with the next crash report
+        // A breadcrumb shown with the next crash report; dropped while crash reports are off
         void Log(string message);
 
-        // The game's own switch for both crash reports and analytics (on by default)
+        // The game's own switch for both crash reports and analytics (on by default); either is on only while consent
+        // is granted too
         void SetCollectionEnabled(bool enabled);
     }
 }

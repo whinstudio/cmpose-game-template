@@ -19,7 +19,7 @@ android {
 }
 
 dependencies {
-    // Pinned; see MAINTAINING.md "Google Play bridge" before changing them
+    // Pinned; see the template's maintainer notes, "Google Play bridge" before changing them
     implementation "com.google.android.play:review:2.0.2"
     implementation "com.google.android.play:app-update:2.1.0"
 }

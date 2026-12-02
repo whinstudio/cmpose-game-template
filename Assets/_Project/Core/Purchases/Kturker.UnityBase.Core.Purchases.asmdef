@@ -5,6 +5,7 @@
         "Kturker.UnityBase.Core.Domain",
         "Kturker.UnityBase.Core.Preferences",
         "Kturker.UnityBase.Core.Presentation",
+        "Kturker.UnityBase.Core.Update",
         "UniTask",
         "VContainer",
         "revenuecat.purchases-unity"

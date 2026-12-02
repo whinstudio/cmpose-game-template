@@ -9,8 +9,11 @@ namespace Kturker.UnityBase.Core.Insights
 {
     // Pure logic over the platform gateway. Start starts the SDK once (never when disabled: editor, automation runs);
     // captured logs and recorded exceptions are queued from any thread and reach the gateway in Tick, on the main
-    // thread. Analytics is on only while consent is granted and the game keeps collection on; crash reports follow
-    // only the game's switch. At most SessionExceptionCap exceptions are reported per session.
+    // thread. Crash reports and analytics are on only while consent is granted and the game keeps collection on: off
+    // until the player agrees, off again when they withdraw; nothing is captured while they are off. A refusal
+    // or a withdrawal (and a refusal already known at Start) also deletes the crash reports the SDK kept unsent, so
+    // crashes from that time never leave the device; before any answer nothing is deleted. At most
+    // SessionExceptionCap exceptions are reported per session.
     public sealed class Insights : IInsights, IStartable, ITickable, IDisposable
     {
         public const int SessionExceptionCap = 20;
@@ -33,7 +36,8 @@ namespace Kturker.UnityBase.Core.Insights
         private bool available;
         private bool subscribed;
         private bool collectionEnabled = true;
-        private bool analyticsOn;
+        private bool collectionOn;
+        private bool refused;
         private bool capWarned;
         private int exceptions;
         // Read by the threads that log, written on the main thread
@@ -63,13 +67,16 @@ namespace Kturker.UnityBase.Core.Insights
                 if (startAllowed && releaseBuild) log.Warning(OffWarning);
                 return;
             }
-            gateway.SetCrashlyticsEnabled(collectionEnabled);
-            analyticsOn = AnalyticsAllowed;
-            gateway.SetAnalyticsEnabled(analyticsOn);
+            // Both are set explicitly at every start: the SDKs remember the last value across launches
+            collectionOn = CollectionAllowed;
+            gateway.SetCrashlyticsEnabled(collectionOn);
+            gateway.SetAnalyticsEnabled(collectionOn);
+            refused = consent.Granted == false;
+            if (refused) gateway.DeleteUnsentCrashReports();
             consent.Changed += OnConsentChanged;
             logSource.Received += OnLogReceived;
             subscribed = true;
-            capturing = collectionEnabled;
+            capturing = collectionOn;
         }
 
         public void Tick()
@@ -77,7 +84,7 @@ namespace Kturker.UnityBase.Core.Insights
             if (!available) return;
             while (queue.TryDequeue(out var entry))
             {
-                if (!collectionEnabled) continue;
+                if (!collectionOn) continue;
                 if (entry.Exception) gateway.RecordException(entry.Type, entry.Message, entry.Frames);
                 else gateway.Log(entry.Message);
             }
@@ -109,7 +116,7 @@ namespace Kturker.UnityBase.Core.Insights
                 log.Warning($"Insights: event name '{name}' is not valid, not sent");
                 return;
             }
-            if (analyticsOn) gateway.LogEvent(name, parameters ?? NoParameters);
+            if (collectionOn) gateway.LogEvent(name, parameters ?? NoParameters);
         }
 
         public void SetUserId(string id)
@@ -132,24 +139,27 @@ namespace Kturker.UnityBase.Core.Insights
         {
             if (collectionEnabled == enabled) return;
             collectionEnabled = enabled;
-            if (!available) return;
-            capturing = enabled;
-            gateway.SetCrashlyticsEnabled(enabled);
-            ApplyAnalytics();
+            if (available) ApplyCollection();
         }
 
-        private bool AnalyticsAllowed => collectionEnabled && consent.Granted == true;
+        private bool CollectionAllowed => collectionEnabled && consent.Granted == true;
 
         private void OnConsentChanged()
         {
-            if (available) ApplyAnalytics();
+            if (!available) return;
+            ApplyCollection();
+            var nowRefused = consent.Granted == false;
+            if (nowRefused && !refused) gateway.DeleteUnsentCrashReports();
+            refused = nowRefused;
         }
 
-        private void ApplyAnalytics()
+        private void ApplyCollection()
         {
-            var on = AnalyticsAllowed;
-            if (on == analyticsOn) return;
-            analyticsOn = on;
+            var on = CollectionAllowed;
+            if (on == collectionOn) return;
+            collectionOn = on;
+            capturing = on;
+            gateway.SetCrashlyticsEnabled(on);
             gateway.SetAnalyticsEnabled(on);
         }
 
